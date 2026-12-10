@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, deleteChore, getToday } from './helpers';
 
 // User story: "As a manager, I can delete a chore, so that a finished
@@ -14,7 +14,7 @@ test('manager — given I delete a chore, Today no longer shows it and its past 
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
   const day = '2026-04-15';
-  await setNow(vnMs(day, 8, 0));
+  await setNow(familyMs(day, 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 

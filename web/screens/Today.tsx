@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { ChoreJson, MarkJson, MemberJson, Role } from "../../src/shared/constants";
 import { dateLine, hm, repeatLine, shortDate, slotLabel, t, type Lang } from "../../src/shared/i18n";
+import { msUntilWallClock } from "../../src/time";
 import { alertsState, bannerKind, currentPermission, isStandalone, turnOnAlerts } from "../alerts";
 import { api } from "../api";
 import { platform, supportsWebPush } from "../platform";
@@ -10,8 +11,6 @@ import { FeedSwitch, switchState, type Pending } from "./FeedSwitch";
 import { canManage } from "./Chores";
 import { AppMark } from "./NoAccess";
 
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** A family name this long or shorter fits beside the header buttons on a 375px phone, in two lines. */
 const LONG_FAMILY_NAME = 12;
 
@@ -23,6 +22,8 @@ export type TodayData = {
   me: { memberId: number; language: Lang; alertsOn: boolean; role: Role; canInviteFamily: boolean };
   familyName: string;
   familyKey: string;
+  /** The family's IANA zone: every time shown is on its clock. */
+  timeZone: string;
   ownerMemberId: number | null;
   members: MemberJson[];
   chores: ChoreJson[];
@@ -196,10 +197,6 @@ export function withSlotMark(data: TodayData, date: string, slotId: number, mark
   };
 }
 
-function msSinceVnMidnight(nowUtcMs: number): number {
-  return ((nowUtcMs + VN_OFFSET_MS) % DAY_MS + DAY_MS) % DAY_MS;
-}
-
 function member(members: MemberJson[], memberId: number): MemberJson | undefined {
   return members.find((item) => item.id === memberId);
 }
@@ -224,7 +221,7 @@ export function Today({ data, onWrite, onRefetch, onNoAccess, onOpenHistory, onO
   offsetRef.current = data.now - Date.now();
 
   useEffect(() => {
-    const untilMidnight = DAY_MS - msSinceVnMidnight(Date.now() + offsetRef.current);
+    const untilMidnight = msUntilWallClock(Date.now() + offsetRef.current, 0, data.timeZone);
     const midnightTimer = setTimeout(() => onRefetch(), untilMidnight + 500);
     return () => clearTimeout(midnightTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -370,7 +367,7 @@ export function Today({ data, onWrite, onRefetch, onNoAccess, onOpenHistory, onO
       </header>
       {banner && <AlertsBanner kind={banner} lang={lang} busy={turningOn} onTurnOn={onTurnOn} onOpenInstallGuide={onOpenInstallGuide} />}
       {empty && <div class="empty-box"><span class="empty-tick" aria-hidden="true"><TickIcon /></span><p class="empty-title">{t(lang, showAll ? "chores.emptyTitle" : "today.emptyTitle")}</p><p class="empty-line">{t(lang, showAll ? "chores.emptyLine" : "today.emptyLine")}</p></div>}
-      {running.map((chore) => <ChoreCard key={chore.id} chore={chore.overdue ? { ...chore, slots: chore.overdue.slots } : chore} date={chore.overdue?.date ?? data.date} lang={lang} meId={meId} members={data.members} pendingBySlot={pendingBySlot} pendingMute={pendingByChore[chore.id] ?? false} shakingBySlot={shakingBySlot} skippable={canSkip(chore)} onOpen={openChore} onCard={onCardClick} onMute={handleMute} onSkip={handleSkip} onTap={handleTap} />)}
+      {running.map((chore) => <ChoreCard key={chore.id} chore={chore.overdue ? { ...chore, slots: chore.overdue.slots } : chore} date={chore.overdue?.date ?? data.date} lang={lang} meId={meId} members={data.members} pendingBySlot={pendingBySlot} pendingMute={pendingByChore[chore.id] ?? false} shakingBySlot={shakingBySlot} skippable={canSkip(chore)} timeZone={data.timeZone} onOpen={openChore} onCard={onCardClick} onMute={handleMute} onSkip={handleSkip} onTap={handleTap} />)}
       {notDue.map((chore) => <NotDueChoreCard key={chore.id} chore={chore} lang={lang} onOpen={openChore} onCard={onCardClick} pendingMute={pendingByChore[chore.id] ?? false} onMute={handleMute} />)}
       {skipped.map((chore) => <SkippedChoreCard key={chore.id} chore={chore} lang={lang} onOpen={openChore} onCard={onCardClick} meId={meId} members={data.members} pendingMute={pendingByChore[chore.id] ?? false} onMute={handleMute} onSkip={handleSkip} />)}
       {paused.map((chore) => <PausedChoreCard key={chore.id} chore={chore} lang={lang} onOpen={openChore} onCard={onCardClick} pendingMute={pendingByChore[chore.id] ?? false} onMute={handleMute} />)}
@@ -381,8 +378,8 @@ export function Today({ data, onWrite, onRefetch, onNoAccess, onOpenHistory, onO
 
 type OpenProps = { onOpen: (chore: ChoreJson) => void; onCard: (event: MouseEvent, chore: ChoreJson) => void };
 
-function ChoreCard({ chore, date, lang, meId, members, pendingBySlot, pendingMute, shakingBySlot, skippable, onOpen, onCard, onMute, onSkip, onTap }: OpenProps & {
-  chore: ChoreJson; date: string; lang: Lang; meId: number; members: MemberJson[];
+function ChoreCard({ chore, date, lang, meId, members, pendingBySlot, pendingMute, shakingBySlot, skippable, timeZone, onOpen, onCard, onMute, onSkip, onTap }: OpenProps & {
+  chore: ChoreJson; date: string; lang: Lang; meId: number; members: MemberJson[]; timeZone: string;
   pendingBySlot: Record<number, Pending>; shakingBySlot: Record<number, boolean>;
   pendingMute: boolean; skippable: boolean; onMute: (chore: ChoreJson) => Promise<void>; onSkip: (chore: ChoreJson) => Promise<void>;
   onTap: (date: string, slot: ChoreJson["slots"][number]) => void;
@@ -400,8 +397,8 @@ function ChoreCard({ chore, date, lang, meId, members, pendingBySlot, pendingMut
           <p class="slot-time">{slotLabel(lang, slot.time)}</p>
           {state === "off" && <p class="slot-status">{t(lang, "today.notDone")}</p>}
           {(state === "saving" || state === "undoing") && <p class="slot-status">{t(lang, "today.saving")}</p>}
-          {state === "mine" && slot.mark && <><p class="slot-status"><span>{t(lang, "today.doneByYou")} {t(lang, "today.atTime", { time: hm(slot.mark.markedAt) })}</span></p><p class="slot-undo">{t(lang, "today.flipBackToUndo")}</p></>}
-          {state === "theirs" && slot.mark && <p class="slot-status"><span>{t(lang, "today.doneByName", { name: memberName(members, slot.mark.memberId) })} {t(lang, "today.atTime", { time: hm(slot.mark.markedAt) })}</span></p>}
+          {state === "mine" && slot.mark && <><p class="slot-status"><span>{t(lang, "today.doneByYou")} {t(lang, "today.atTime", { time: hm(slot.mark.markedAt, timeZone) })}</span></p><p class="slot-undo">{t(lang, "today.flipBackToUndo")}</p></>}
+          {state === "theirs" && slot.mark && <p class="slot-status"><span>{t(lang, "today.doneByName", { name: memberName(members, slot.mark.memberId) })} {t(lang, "today.atTime", { time: hm(slot.mark.markedAt, timeZone) })}</span></p>}
         </div>
         <FeedSwitch label={`${chore.name} ${slotLabel(lang, slot.time)}`} state={state} shaking={shakingBySlot[slot.id] ?? false} />
       </div>;

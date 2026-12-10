@@ -99,7 +99,7 @@ describe("migration to version 1", () => {
     openDb(dir).close();
 
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT id, name, emoji, note, scheduleKind, paused, deletedAt FROM chore").all()).toEqual([
         { id: 1, name: "Cho chó ăn", emoji: "🐕", note: null, scheduleKind: "daily", paused: 0, deletedAt: null },
       ]);
@@ -131,7 +131,7 @@ describe("migration to version 1", () => {
 
     openDb(dir).close();
     inspect(dir, (db) => expect(choreCount(db)).toBe(1));
-    expect(readdirSync(join(dir, "backups"))).toHaveLength(10);
+    expect(readdirSync(join(dir, "backups"))).toHaveLength(11);
   });
 
   test("migrates a family with no members once across repeated opens", () => {
@@ -141,7 +141,7 @@ describe("migration to version 1", () => {
     openDb(dir).close();
 
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT name FROM chore").all()).toEqual([{ name: "Cho chó ăn" }]);
       expect(db.query("SELECT time FROM slot ORDER BY id").all()).toEqual([
         { time: "07:00" },
@@ -149,7 +149,7 @@ describe("migration to version 1", () => {
       ]);
       expect(db.query("SELECT ownerMemberId FROM family").get()).toEqual({ ownerMemberId: null });
     });
-    expect(readdirSync(join(dir, "backups"))).toHaveLength(10);
+    expect(readdirSync(join(dir, "backups"))).toHaveLength(11);
   });
 
   test("two processes starting at once migrate once", async () => {
@@ -164,7 +164,7 @@ describe("migration to version 1", () => {
     const dir = dataDirectory();
     openDb(dir).close();
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(choreCount(db)).toBe(0);
       expect(db.query("SELECT count(*) AS n FROM slotDay").get()).toEqual({ n: 0 });
       expect(db.query<{ name: string }, []>("PRAGMA table_info(slotDay)").all().map((column) => column.name)).toContain("overdueSentOn");
@@ -327,7 +327,7 @@ describe("migration to version 2", () => {
     openDb(dir).close();
 
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT * FROM slotDay ORDER BY date").all()).toEqual([
         { date: "2026-09-25", slotId: 1, time: "07:00", paused: 0, reminder: "skipped", late: "skipped", overdueSentOn: null, lateStart: 0, allDay: 0 },
         { date: "2026-09-26", slotId: 1, time: "07:00", paused: 0, reminder: "skipped", late: "skipped", overdueSentOn: null, lateStart: 0, allDay: 0 },
@@ -340,7 +340,7 @@ describe("migration to version 2", () => {
     expect(backups).toHaveLength(1);
 
     openDb(dir).close();
-    expect(readdirSync(join(dir, "backups"))).toHaveLength(9);
+    expect(readdirSync(join(dir, "backups"))).toHaveLength(10);
   });
 
   test("past rows follow creation, slot removal and the current schedule", () => {
@@ -407,12 +407,12 @@ describe("migration to version 3", () => {
     setNowOverride(vn("2026-09-28", "10:00"));
     openDb(dir).close();
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT createdBy FROM chore").all()).toEqual([{ createdBy: null }]);
     });
     expect(readdirSync(join(dir, "backups")).filter((name) => name.startsWith("toggle-pre-v3-"))).toHaveLength(1);
     openDb(dir).close();
-    expect(readdirSync(join(dir, "backups"))).toHaveLength(9);
+    expect(readdirSync(join(dir, "backups"))).toHaveLength(10);
   });
 });
 
@@ -437,11 +437,11 @@ describe("migration to version 4", () => {
 
     openDb(dir).close();
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT * FROM slotDay ORDER BY date, slotId").all()).toEqual(before.map((row) => ({ ...row as object, overdueSentOn: null, lateStart: 0, allDay: 0 })));
     });
     const backups = readdirSync(join(dir, "backups")).sort(byVersion);
-    expect(backups).toHaveLength(7);
+    expect(backups).toHaveLength(8);
     expect(backups[0]).toMatch(/^toggle-pre-v4-\d+\.sqlite$/);
     expect(backups[1]).toMatch(/^toggle-pre-v5-\d+\.sqlite$/);
     expect(backups[2]).toMatch(/^toggle-pre-v6-\d+\.sqlite$/);
@@ -518,7 +518,7 @@ describe("migration to version 5", () => {
 
     openDb(dir).close();
     inspect(dir, (db) => {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       for (const table of tables) {
         const rows = db.query(`SELECT * FROM ${table} ORDER BY rowid`).all();
         expect(rows).toEqual(table === "chore" ? before[table]!.map((row) => {
@@ -532,7 +532,7 @@ describe("migration to version 5", () => {
       expect(() => db.run("UPDATE chore SET private = 2")).toThrow("CHECK constraint failed");
     });
     const backups = readdirSync(join(dir, "backups")).sort(byVersion);
-    expect(backups).toHaveLength(6);
+    expect(backups).toHaveLength(7);
     expect(backups[0]).toMatch(/^toggle-pre-v5-\d+\.sqlite$/);
     const backup = new Database(join(dir, "backups", backups[0]!), { readonly: true });
     try {
@@ -587,7 +587,7 @@ describe("migration to version 6", () => {
 
     const db = openDb(dir);
     try {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       for (const table of kept) {
         const rows = before[table]!.map((row) => table === "slotDay" ? { ...row as object, allDay: 0 } : row);
         expect(db.query(`SELECT * FROM ${table} ORDER BY rowid`).all()).toEqual(rows);
@@ -611,7 +611,7 @@ describe("migration to version 6", () => {
     }
 
     const backups = readdirSync(join(dir, "backups")).sort(byVersion);
-    expect(backups).toHaveLength(5);
+    expect(backups).toHaveLength(6);
     expect(backups[0]).toMatch(/^toggle-pre-v6-\d+\.sqlite$/);
     const backup = new Database(join(dir, "backups", backups[0]!), { readonly: true });
     try {
@@ -664,11 +664,11 @@ describe("migration to version 7", () => {
 
     const db = openDb(dir);
     try {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       for (const table of kept) expect(db.query(`SELECT * FROM ${table} ORDER BY rowid`).all()).toEqual(before[table]!);
       expect(db.query("SELECT * FROM member ORDER BY rowid").all()).toEqual(before.member!.map((row) => ({ ...row, familyId: 1 })));
       expect(db.query("SELECT * FROM chore ORDER BY rowid").all()).toEqual(before.chore!.map((row) => ({ ...row, familyId: 1 })));
-      expect(db.query("SELECT * FROM family").all()).toEqual([{ ...before.family![0], name: "My family" }]);
+      expect(db.query("SELECT * FROM family").all()).toEqual([{ ...before.family![0], name: "My family", timeZone: "Asia/Ho_Chi_Minh" }]);
       expect(db.query("SELECT count(*) AS n FROM invite").get()).toEqual({ n: 0 });
       expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
       expect(db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
@@ -680,7 +680,7 @@ describe("migration to version 7", () => {
     }
 
     const backups = readdirSync(join(dir, "backups")).sort(byVersion);
-    expect(backups).toHaveLength(4);
+    expect(backups).toHaveLength(5);
     expect(backups[0]).toMatch(/^toggle-pre-v7-\d+\.sqlite$/);
     const backup = new Database(join(dir, "backups", backups[0]!), { readonly: true });
     try {
@@ -738,13 +738,15 @@ describe("migration to version 8", () => {
     copy(12, 3, 0, 0, null);
     copy(13, 1, 1, 0, null);
     raw.run("DROP TABLE IF EXISTS invite_request");
+    // A file from before v11 has no family zone.
+    raw.run("ALTER TABLE family DROP COLUMN timeZone");
     raw.run("PRAGMA user_version = 7");
     raw.close();
     rmSync(join(dir, "backups"), { recursive: true });
 
     const db = openDb(dir);
     try {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT id, paused, pausedUntil FROM chore WHERE id >= 10 ORDER BY id").all()).toEqual([
         { id: 10, paused: 1, pausedUntil: null },
         { id: 11, paused: 1, pausedUntil: null },
@@ -755,10 +757,11 @@ describe("migration to version 8", () => {
       db.close();
     }
     const backups = readdirSync(join(dir, "backups")).sort(byVersion);
-    expect(backups).toHaveLength(3);
+    expect(backups).toHaveLength(4);
     expect(backups[0]).toMatch(/^toggle-pre-v8-\d+\.sqlite$/);
     expect(backups[1]).toMatch(/^toggle-pre-v9-\d+\.sqlite$/);
     expect(backups[2]).toMatch(/^toggle-pre-v10-\d+\.sqlite$/);
+    expect(backups[3]).toMatch(/^toggle-pre-v11-\d+\.sqlite$/);
   });
 });
 
@@ -769,21 +772,24 @@ describe("migration to version 9", () => {
     const raw = new Database(join(dir, "toggle.sqlite"));
     raw.run("DROP TABLE invite_request");
     raw.run("DROP TABLE IF EXISTS invite_request");
+    // A file from before v11 has no family zone.
+    raw.run("ALTER TABLE family DROP COLUMN timeZone");
     raw.run("PRAGMA user_version = 8");
     raw.close();
     rmSync(join(dir, "backups"), { recursive: true });
 
     const db = openDb(dir);
     try {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT * FROM invite_request").all()).toEqual([]);
     } finally {
       db.close();
     }
     const backups = readdirSync(join(dir, "backups"));
-    expect(backups).toHaveLength(2);
+    expect(backups).toHaveLength(3);
     expect(backups.sort(byVersion)[0]).toMatch(/^toggle-pre-v9-\d+\.sqlite$/);
     expect(backups[1]).toMatch(/^toggle-pre-v10-\d+\.sqlite$/);
+    expect(backups[2]).toMatch(/^toggle-pre-v11-\d+\.sqlite$/);
   });
 });
 
@@ -795,13 +801,15 @@ describe("migration to version 10", () => {
     raw.run("DROP TABLE invite_request");
     raw.run("CREATE TABLE invite_request (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, createdAt INTEGER NOT NULL)");
     raw.run("INSERT INTO invite_request (name, email, createdAt) VALUES ('Lan', 'lan@example.com', 5)");
+    // A file from before v11 has no family zone.
+    raw.run("ALTER TABLE family DROP COLUMN timeZone");
     raw.run("PRAGMA user_version = 9");
     raw.close();
     rmSync(join(dir, "backups"), { recursive: true });
 
     const db = openDb(dir);
     try {
-      expect(userVersion(db)).toBe(10);
+      expect(userVersion(db)).toBe(11);
       expect(db.query("SELECT * FROM invite_request").all()).toEqual([
         { id: 1, name: "Lan", email: "lan@example.com", createdAt: 5, sentAt: null, sentAuto: 0 },
       ]);
@@ -809,8 +817,43 @@ describe("migration to version 10", () => {
     } finally {
       db.close();
     }
+    const backups = readdirSync(join(dir, "backups")).sort(byVersion);
+    expect(backups).toHaveLength(2);
+    expect(backups[0]).toMatch(/^toggle-pre-v10-\d+\.sqlite$/);
+    expect(backups[1]).toMatch(/^toggle-pre-v11-\d+\.sqlite$/);
+  });
+});
+
+describe("migration to version 11", () => {
+  test("gives every existing family Asia/Ho_Chi_Minh after a backup, and changes no other row", () => {
+    const dir = versionOneFile();
+    openDb(dir).close();
+    const raw = new Database(join(dir, "toggle.sqlite"));
+    raw.run("ALTER TABLE family DROP COLUMN timeZone");
+    raw.run("INSERT INTO family (familyKey, vapidPublicKey, vapidPrivateKey, createdAt, name) VALUES ('k2', 'pub', 'priv', 1, 'Nhà Lan')");
+    raw.run("PRAGMA user_version = 10");
+    const tables = ["family", "member", "chore", "slot", "mark", "slotDay", "skip", "mute", "device", "invite", "invite_request"];
+    const before = Object.fromEntries(tables.map((table) => [table, raw.query(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
+    raw.close();
+    rmSync(join(dir, "backups"), { recursive: true });
+
+    const db = openDb(dir);
+    try {
+      expect(userVersion(db)).toBe(11);
+      expect(db.query("SELECT id, timeZone FROM family ORDER BY id").all()).toEqual([
+        { id: 1, timeZone: "Asia/Ho_Chi_Minh" },
+        { id: 2, timeZone: "Asia/Ho_Chi_Minh" },
+      ]);
+      expect(db.query("SELECT * FROM family ORDER BY rowid").all())
+        .toEqual(before.family!.map((row) => ({ ...row as object, timeZone: "Asia/Ho_Chi_Minh" })));
+      for (const table of tables.slice(1)) expect(db.query(`SELECT * FROM ${table} ORDER BY rowid`).all()).toEqual(before[table]!);
+    } finally {
+      db.close();
+    }
     const backups = readdirSync(join(dir, "backups"));
     expect(backups).toHaveLength(1);
-    expect(backups[0]).toMatch(/^toggle-pre-v10-\d+\.sqlite$/);
+    expect(backups[0]).toMatch(/^toggle-pre-v11-\d+\.sqlite$/);
+    openDb(dir).close();
+    expect(readdirSync(join(dir, "backups"))).toEqual(backups);
   });
 });

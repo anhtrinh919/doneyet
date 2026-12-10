@@ -17,6 +17,7 @@ const MOM: MemberJson = {
 };
 const ME_ID = 2;
 const MEMBERS = [MOM];
+const HCM = "Asia/Ho_Chi_Minh";
 
 describe("dayHeading", () => {
   test("the date right before today reads Yesterday", () => {
@@ -32,38 +33,44 @@ describe("dayHeading", () => {
 
 describe("outcomeView", () => {
   test("my own mark reads You", () => {
-    const outcome: HistoryOutcomeJson = { kind: "done", memberId: ME_ID, markedAt: 0 };
-    expect(outcomeView("en", outcome, MEMBERS, ME_ID)).toEqual({
+    const outcome: HistoryOutcomeJson = { kind: "done", memberId: ME_ID, markedAt: Date.UTC(2026, 8, 27, 0, 0) };
+    expect(outcomeView("en", outcome, MEMBERS, ME_ID, HCM)).toEqual({
       kind: "done", memberId: ME_ID, name: "You", time: "7:00",
     });
   });
   test("someone else's mark reads their name without a late flag", () => {
-    const outcome: HistoryOutcomeJson = { kind: "done", memberId: MOM.id, markedAt: 3_600_000 };
-    expect(outcomeView("en", outcome, MEMBERS, ME_ID)).toEqual({
+    const outcome: HistoryOutcomeJson = { kind: "done", memberId: MOM.id, markedAt: Date.UTC(2026, 8, 27, 1, 0) };
+    expect(outcomeView("en", outcome, MEMBERS, ME_ID, HCM)).toEqual({
       kind: "done", memberId: MOM.id, name: "Mom", time: "8:00",
     });
   });
-  test("a cross-day completion shows the actual Vietnam date with its time", () => {
+  test("a cross-day completion shows the actual date in the family zone with its time", () => {
     const outcome: HistoryOutcomeJson = { kind: "done", memberId: MOM.id, markedAt: Date.parse("2026-09-28T08:15:00+07:00") };
-    const english = outcomeView("en", outcome, MEMBERS, ME_ID, "2026-09-27");
-    const vietnamese = outcomeView("vi", outcome, MEMBERS, ME_ID, "2026-09-27");
+    const english = outcomeView("en", outcome, MEMBERS, ME_ID, HCM, "2026-09-27");
+    const vietnamese = outcomeView("vi", outcome, MEMBERS, ME_ID, HCM, "2026-09-27");
     expect(english.kind).toBe("done");
     expect(vietnamese.kind).toBe("done");
     if (english.kind !== "done" || vietnamese.kind !== "done") throw new Error("Expected completed outcomes");
     expect(english.time).toBe("8:15, 28 Sep");
     expect(vietnamese.time).toBe("8:15, 28/9");
-    expect(outcomeView("en", outcome, MEMBERS, ME_ID, "2026-09-28")).toEqual({ kind: "done", memberId: MOM.id, name: "Mom", time: "8:15" });
+    expect(outcomeView("en", outcome, MEMBERS, ME_ID, HCM, "2026-09-28")).toEqual({ kind: "done", memberId: MOM.id, name: "Mom", time: "8:15" });
+  });
+  test("a New York family sees its own clock: 01:15 UTC on the 28th is 21:15 on the 27th", () => {
+    const outcome: HistoryOutcomeJson = { kind: "done", memberId: MOM.id, markedAt: Date.UTC(2026, 8, 28, 1, 15) };
+    expect(outcomeView("en", outcome, MEMBERS, ME_ID, "America/New_York", "2026-09-27")).toEqual({
+      kind: "done", memberId: MOM.id, name: "Mom", time: "21:15",
+    });
   });
   test("paused passes through untouched", () => {
-    expect(outcomeView("en", { kind: "paused" }, MEMBERS, ME_ID)).toEqual({ kind: "paused" });
+    expect(outcomeView("en", { kind: "paused" }, MEMBERS, ME_ID, HCM)).toEqual({ kind: "paused" });
   });
   test("a skip names who skipped, and says you for my own", () => {
-    expect(outcomeView("en", { kind: "skipped", memberId: MOM.id }, MEMBERS, ME_ID)).toEqual({ kind: "skipped", label: "Skipped by Mom" });
-    expect(outcomeView("vi", { kind: "skipped", memberId: MOM.id }, MEMBERS, ME_ID)).toEqual({ kind: "skipped", label: "Mom đã bỏ qua" });
-    expect(outcomeView("en", { kind: "skipped", memberId: ME_ID }, MEMBERS, ME_ID)).toEqual({ kind: "skipped", label: "Skipped by you" });
+    expect(outcomeView("en", { kind: "skipped", memberId: MOM.id }, MEMBERS, ME_ID, HCM)).toEqual({ kind: "skipped", label: "Skipped by Mom" });
+    expect(outcomeView("vi", { kind: "skipped", memberId: MOM.id }, MEMBERS, ME_ID, HCM)).toEqual({ kind: "skipped", label: "Mom đã bỏ qua" });
+    expect(outcomeView("en", { kind: "skipped", memberId: ME_ID }, MEMBERS, ME_ID, HCM)).toEqual({ kind: "skipped", label: "Skipped by you" });
   });
   test("not done passes through untouched", () => {
-    expect(outcomeView("en", { kind: "notDone" }, MEMBERS, ME_ID)).toEqual({ kind: "notDone" });
+    expect(outcomeView("en", { kind: "notDone" }, MEMBERS, ME_ID, HCM)).toEqual({ kind: "notDone" });
   });
 });
 

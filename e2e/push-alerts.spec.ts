@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { uniqueName, joinAsNewMember, DOG, slotSwitch, dismissInstallGuideIfShown } from './helpers/family';
 import { seedDogChore } from './helpers/server';
 import { registerPushSubscription, stubPushManagerSubscribe } from './helpers/push-inbox';
-import { vnMs } from './helpers/vietnam-time';
+import { familyMs } from './helpers/family-time';
 
 // User story: "As a family member, I can get an alert when someone else
 // feeds the dog, so that I know without asking."
@@ -27,7 +27,7 @@ test('alerts — given my alerts are on, another member marking the morning feed
   const markerName = uniqueName('Marker');
   await joinAsNewMember(pageB, url, familyKey, markerName);
 
-  await setNow(vnMs('2026-03-04', 7, 12));
+  await setNow(familyMs('2026-03-04', 7, 12));
   await pageB.reload();
   await slotSwitch(pageB, DOG, '7:00').click();
   await expect(pageB.getByText('Done by you')).toBeVisible();

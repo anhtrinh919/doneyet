@@ -171,7 +171,7 @@ describe("GET /api/today with chores", () => {
     const body = await response.json();
 
     expect(Object.keys(body).sort()).toEqual(
-      ["now", "date", "me", "familyName", "familyKey", "ownerMemberId", "members", "chores"].sort(),
+      ["now", "date", "me", "familyName", "familyKey", "timeZone", "ownerMemberId", "members", "chores"].sort(),
     );
     expect(body.now).toBe(fixedNow);
     expect(body.date).toBe("2026-09-27");

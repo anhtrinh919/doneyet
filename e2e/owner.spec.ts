@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { runSetup, startIsolatedServer } from './helpers/server';
-import { vnDate } from './helpers/vietnam-time';
+import { familyDate } from './helpers/family-time';
 
 // User story: "As the owner, I can run one setup command on the home PC, so
 // that I get the family link to share."
@@ -41,7 +41,7 @@ test.describe('Owner relies on a nightly backup', () => {
     // which is what "a night passes" needs to have produced.
     const server = await startIsolatedServer();
     try {
-      const today = vnDate(Date.now());
+      const today = familyDate(Date.now());
       const backupPath = path.join(server.dataDir, 'backups', `toggle-${today}.sqlite`);
       await expect.poll(() => existsSync(backupPath), { timeout: 10_000 }).toBe(true);
     } finally {

@@ -18,7 +18,7 @@ function family(): Database {
   const db = openDb(dir);
   open.push({ dir, db });
   setNowOverride(at("00:01"));
-  createFamily(db, { familyKey: "k", vapidPublicKey: "p", vapidPrivateKey: "q", createdAt: vn("2026-09-20", "09:00"), name: "Smiths" });
+  createFamily(db, { familyKey: "k", vapidPublicKey: "p", vapidPrivateKey: "q", createdAt: vn("2026-09-20", "09:00"), name: "Smiths", timeZone: "Asia/Ho_Chi_Minh" });
   db.run("INSERT INTO member (name, nameKey, color, emoji, language, createdAt, familyId) VALUES ('Papa', 'papa', '#fff', '🌸', 'vi', 1, 1)");
   return db;
 }
@@ -66,7 +66,7 @@ describe("recordToday", () => {
     const db = family();
     insertChore(db, { familyId: 1, name: "A", emoji: "🪴", note: null, schedule: { kind: "daily" }, createdAt: 1 }, ["07:00", "19:00"]);
     insertChore(db, { familyId: 1, name: "B", emoji: "🪴", note: null, schedule: { kind: "weekdays", weekdays: [2] }, createdAt: 1 }, ["08:00"]);
-    recordToday(db, at("06:00"), "tick");
+    recordToday(db, 1, at("06:00"), "tick");
     // 2026-09-28 is a Monday, so the Tuesday chore is not due.
     expect(rows(db)).toEqual([
       { date: TODAY, slotId: 1, time: "07:00", paused: 0, reminder: null, late: null, overdueSentOn: null, lateStart: 0 },
@@ -120,7 +120,7 @@ describe("recordToday", () => {
     const id = addDaily(db, "06:00", ["07:00"]);
     db.run("UPDATE slotDay SET reminder = 'sent'");
     updateChore(db, id, { slots: [{ id: 1, time: "09:00" }] }, TODAY, at("07:10"));
-    recordToday(db, at("07:10"), "tick");
+    recordToday(db, 1, at("07:10"), "tick");
     expect(rows(db)).toEqual([{ date: TODAY, slotId: 1, time: "09:00", paused: 0, reminder: null, late: null, overdueSentOn: null, lateStart: 0 }]);
   });
 
@@ -151,7 +151,7 @@ describe("recordToday", () => {
     insertMark(db, { date: TODAY, slotId: 1, memberId: 1, markedAt: at("07:05") });
     deleteChore(db, 1, at("07:30"));
     db.run("DELETE FROM slotDay"); // as after a v1 upgrade: the mark exists, its row does not
-    recordToday(db, at("08:00"), "tick");
+    recordToday(db, 1, at("08:00"), "tick");
     expect(rows(db)).toEqual([{ date: TODAY, slotId: 1, time: "07:00", paused: 0, reminder: "skipped", late: "skipped", overdueSentOn: null, lateStart: 0 }]);
   });
 
@@ -178,13 +178,13 @@ describe("recordToday", () => {
     db.run("INSERT INTO slot (choreId, time) VALUES (1, '07:00')");
     db.run("INSERT INTO slotDay(date, slotId, time, paused, reminder, late) VALUES ('2026-09-27', 1, '06:00', 0, 'sent', 'sent')");
     db.run("UPDATE chore SET deletedAt = 5");
-    recordToday(db, at("09:00"), "write");
+    recordToday(db, 1, at("09:00"), "write");
     expect(rows(db)).toEqual([{ date: "2026-09-27", slotId: 1, time: "06:00", paused: 0, reminder: "sent", late: "sent", overdueSentOn: null, lateStart: 0 }]);
   });
 
   test("a write behind recordedThrough does not rewrite that past day", () => {
     const db = family();
-    db.run("INSERT INTO chore (name, emoji, scheduleKind, createdAt) VALUES ('X', '🪴', 'daily', 1)");
+    db.run("INSERT INTO chore (name, emoji, scheduleKind, createdAt, familyId) VALUES ('X', '🪴', 'daily', 1, 1)");
     db.run("INSERT INTO slot (choreId, time) VALUES (1, '07:00')");
     db.run("INSERT INTO slotDay(date, slotId, time, paused, reminder, late) VALUES ('2026-09-27', 1, '07:00', 0, NULL, NULL)");
     db.run("UPDATE family SET recordedThrough = '2026-09-28'");

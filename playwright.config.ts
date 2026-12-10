@@ -12,6 +12,11 @@ import { SHARED_PORT } from './e2e/helpers/shared-server';
 // e2e/helpers/server.ts instead of adding per-suite sharding here.
 export const SHARED_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'toggle-e2e-shared-'));
 process.env.TOGGLE_E2E_DATA_DIR = SHARED_DATA_DIR;
+// Setup and families started without a zone take the server's zone; every
+// spawned server and setup inherits this, and the browser below matches it,
+// so the specs' UTC+7 clock math (e2e/helpers/family-time.ts) holds on any host.
+const FAMILY_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+process.env.TZ = FAMILY_TIME_ZONE;
 
 export default defineConfig({
   testDir: './e2e',
@@ -23,6 +28,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${SHARED_PORT}`,
     trace: 'on-first-retry',
+    timezoneId: FAMILY_TIME_ZONE,
   },
   webServer: {
     command: 'bun src/server.ts',
@@ -32,6 +38,7 @@ export default defineConfig({
       PORT: String(SHARED_PORT),
       TOGGLE_TEST: '1',
       TOGGLE_DATA_DIR: SHARED_DATA_DIR,
+      TZ: FAMILY_TIME_ZONE,
     },
     timeout: 20_000,
   },

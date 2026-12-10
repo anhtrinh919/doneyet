@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
 import { registerPushSubscription, stubPushManagerSubscribe } from '../helpers/push-inbox';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, getToday } from '../phase2/helpers';
-import { addDays, alertsSwitch, openChoreAlerts, bellButton, vnToday } from './helpers';
+import { addDays, alertsSwitch, openChoreAlerts, bellButton, familyToday } from './helpers';
 
 // User story: "As a family member, I can mute a chore for myself, so that I
 // only hear about chores I care about."
@@ -12,8 +12,8 @@ test('family member — given I turn a chore off in Settings → Alerts, when an
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 6, 30));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 6, 30));
 
   const contextMuter = await browser.newContext();
   const pageMuter = await contextMuter.newPage();
@@ -63,12 +63,12 @@ test('family member — given I turn a chore off in Settings → Alerts, when an
   await pushInbox.assertNoMessage((m) => m.payload.body.includes(mutedName), 1500);
 
   // WHEN: its time comes and it is missed — THEN: no reminder for me either.
-  await setNow(vnMs(day, 8, 0));
+  await setNow(familyMs(day, 8, 0));
   await pushInbox.assertNoMessage((m) => m.payload.body.includes(mutedName), 1500);
 
   // Positive control: the control chore's own reminder does arrive at 09:00,
   // proving reminders themselves are still flowing.
-  await setNow(vnMs(day, 9, 0));
+  await setNow(familyMs(day, 9, 0));
   await pushInbox.waitForMessage((m) => m.payload.body.includes(controlName) && m.payload.body.startsWith('⏰'));
 
   await contextMarker.close();
@@ -79,8 +79,8 @@ test('family member — given I tap the bell on a chore\'s card on Today, when I
   isolatedServer, page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 8, 0));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 

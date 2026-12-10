@@ -86,10 +86,32 @@ describe("nightly backups", () => {
     db.close();
   });
 
-  test("calculates the next 03:00 Vietnam run", () => {
+  test("calculates the next 03:00 run in the server's zone (tests pin TZ to Asia/Ho_Chi_Minh)", () => {
     expect(msUntilNext0300(Date.UTC(2026, 8, 26, 19, 59, 59))).toBe(1_000);
     expect(msUntilNext0300(Date.UTC(2026, 8, 26, 20, 0, 0))).toBe(24 * 60 * 60 * 1_000);
     expect(msUntilNext0300(Date.UTC(2026, 8, 27, 5, 0, 0))).toBe(15 * 60 * 60 * 1_000);
+  });
+
+  test("the run and the copy's date follow TZ, and 03:00 holds across daylight saving", () => {
+    const before = process.env.TZ;
+    try {
+      process.env.TZ = "America/New_York";
+      // 02:59:59 EDT on 27 September.
+      expect(msUntilNext0300(Date.UTC(2026, 8, 27, 6, 59, 59))).toBe(1_000);
+      // 00:30 EDT on 1 November; clocks go back at 02:00, so 03:00 EST is 3.5 hours away.
+      expect(msUntilNext0300(Date.UTC(2026, 10, 1, 4, 30))).toBe(3.5 * 60 * 60 * 1_000);
+      // 01:00 EST on 8 March; clocks jump to 03:00 at 02:00, so 03:00 EDT is 1 hour away.
+      expect(msUntilNext0300(Date.UTC(2026, 2, 8, 6, 0))).toBe(60 * 60 * 1_000);
+      const dataDir = dataDirectory();
+      const db = openDb(dataDir);
+      // 20:12 EDT on 26 September, already the 27th in Asia.
+      startBackups({ db, dataDir, now: () => FIXED_NOW }).stop();
+      db.close();
+      expect(existsSync(join(dataDir, "backups", "toggle-2026-09-26.sqlite"))).toBe(true);
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
   });
 
   test("logs a backup failure without throwing, and the server still responds", async () => {

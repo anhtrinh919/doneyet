@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown, slotSwitch, slotRow } from '../helpers/family';
 import { registerPushSubscription, stubPushManagerSubscribe } from '../helpers/push-inbox';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { createChore, dailyChoreFields } from '../phase2/helpers';
-import { addDays, alertsSwitch, openChoreAlerts, bellButton, dateLineEn, historyButton, lateText, reminderText, vnToday } from './helpers';
+import { addDays, alertsSwitch, openChoreAlerts, bellButton, dateLineEn, historyButton, lateText, reminderText, familyToday } from './helpers';
 
 // Behaviours a code review found with no test yet (contract:
 // spec/phase-3-reminders-and-history/contract.md). One test per behaviour.
@@ -100,8 +100,8 @@ test('family member — completed daily slots show who and when without a late t
   isolatedServer, page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 6, 50));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 6, 50));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -113,12 +113,12 @@ test('family member — completed daily slots show who and when without a late t
   expect(onTimeCreated.status).toBe(201);
   await page.reload();
 
-  await setNow(vnMs(day, 7, 30)); // before the late time (8:00)
+  await setNow(familyMs(day, 7, 30)); // before the late time (8:00)
   await slotSwitch(page, onTimeChoreName, '7:00').click();
   await expect(slotRow(page, onTimeChoreName, '7:00')).toContainText('Done by you', { timeout: 5000 });
   await expect(slotRow(page, onTimeChoreName, '7:00').locator('.late-mark')).toHaveCount(0); // THEN: not late
 
-  await setNow(vnMs(day, 8, 15)); // past the late time
+  await setNow(familyMs(day, 8, 15)); // past the late time
   await slotSwitch(page, lateChoreName, '7:00').click();
   await expect(slotRow(page, lateChoreName, '7:00')).toContainText('Done by you', { timeout: 5000 });
   await expect(slotRow(page, lateChoreName, '7:00').locator('.late-mark')).toHaveCount(0);
@@ -131,14 +131,14 @@ test('family member — History asks for one before= page at a time even when sc
   // -> the page asks for one nextBefore at a time (build choice)."
   test.setTimeout(60000);
   const { url, familyKey, setNow } = isolatedServer;
-  const day0 = vnToday();
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday();
+  await setNow(familyMs(day0, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   await createChore(page, url, dailyChoreFields({ name: uniqueName('PagingChore'), slots: [{ time: '07:00' }] }));
 
   const jumpTo = addDays(day0, 20); // 20 past days -> 3 pages of up to 7
-  await setNow(vnMs(jumpTo, 7, 0));
+  await setNow(familyMs(jumpTo, 7, 0));
 
   await page.reload();
   await historyButton(page).click();
@@ -195,14 +195,14 @@ test('family member — given the next History page fails to load, the days alre
   // contract, Outside dependencies: "History load fails (PC, tunnel, or
   // internet down) -> the offline card with 'Try again' shows below loaded days."
   const { url, familyKey, setNow } = isolatedServer;
-  const day0 = vnToday();
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday();
+  await setNow(familyMs(day0, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   await createChore(page, url, dailyChoreFields({ name: uniqueName('OfflinePageChore'), slots: [{ time: '08:00' }] }));
 
   const jumpTo = addDays(day0, 10);
-  await setNow(vnMs(jumpTo, 7, 0));
+  await setNow(familyMs(jumpTo, 7, 0));
 
   await page.reload();
   await historyButton(page).click();
@@ -242,14 +242,14 @@ test('family member — given History requests are failing, tapping a chore chip
   isolatedServer, page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day0 = vnToday();
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday();
+  await setNow(familyMs(day0, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   const choreName = uniqueName('FilterOfflineChore');
   await createChore(page, url, dailyChoreFields({ name: choreName, slots: [{ time: '07:00' }] }));
 
-  await setNow(vnMs(addDays(day0, 3), 6, 0));
+  await setNow(familyMs(addDays(day0, 3), 6, 0));
 
   await page.reload();
   await historyButton(page).click();
@@ -281,14 +281,14 @@ test('family member — the History filter resets to "All" when I leave and reop
 }) => {
   // contract, History: "The filter resets on leaving History (design)."
   const { url, familyKey, setNow } = isolatedServer;
-  const day0 = vnToday();
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday();
+  await setNow(familyMs(day0, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   const choreName = uniqueName('FilterResetChore');
   await createChore(page, url, dailyChoreFields({ name: choreName, slots: [{ time: '07:00' }] }));
 
-  await setNow(vnMs(addDays(day0, 3), 6, 0));
+  await setNow(familyMs(addDays(day0, 3), 6, 0));
 
   await page.reload();
   await historyButton(page).click();
@@ -319,9 +319,9 @@ test('family member — given a chore due at 00:00, the reminder arrives at 00:0
   // contract, Edge cases > Fields: "A slot at 00:00 -> reminder at the first
   // tick of the day; late at 01:00."
   const { url, familyKey, setNow } = isolatedServer;
-  const dayBefore = vnToday();
+  const dayBefore = familyToday();
   const day = addDays(dayBefore, 1);
-  await setNow(vnMs(dayBefore, 22, 0)); // GIVEN: the chore exists well before midnight
+  await setNow(familyMs(dayBefore, 22, 0)); // GIVEN: the chore exists well before midnight
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -339,12 +339,12 @@ test('family member — given a chore due at 00:00, the reminder arrives at 00:0
   await joinAsNewMember(pageListener, url, familyKey, listenerName);
   await registerPushSubscription(pageListener, pushInbox, listenerName);
 
-  await setNow(vnMs(day, 0, 0)); // WHEN: it turns 00:00
+  await setNow(familyMs(day, 0, 0)); // WHEN: it turns 00:00
 
   const reminder = await pushInbox.waitForMessage((m) => m.payload.body.includes(choreName));
   expect(reminder.payload.body).toBe(reminderText('en', emoji, choreName, '0:00')); // THEN: the reminder arrives
 
-  await setNow(vnMs(day, 1, 0)); // WHEN: it turns 01:00
+  await setNow(familyMs(day, 1, 0)); // WHEN: it turns 01:00
 
   const late = await pushInbox.waitForMessage((m) => m.payload.body.includes(choreName) && m.payload.body.startsWith('⚠️'));
   expect(late.payload.body).toBe(lateText('en', emoji, choreName, '0:00')); // THEN: the late alert arrives

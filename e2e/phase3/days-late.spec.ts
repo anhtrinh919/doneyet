@@ -1,14 +1,14 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown, slotSwitch } from '../helpers/family';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { createChore, dailyChoreFields, getToday } from '../phase2/helpers';
-import { addDays, historyButton, historyRow, vnToday } from './helpers';
+import { addDays, historyButton, historyRow, familyToday } from './helpers';
 
 test('a missed every-two-days chore appears first one day late, can be completed, and keeps its original History day', async ({ isolatedServer, page }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const dueDate = addDays(vnToday(), 1);
+  const dueDate = addDays(familyToday(), 1);
   const completedDate = addDays(dueDate, 1);
-  await setNow(vnMs(dueDate, 6, 0));
+  await setNow(familyMs(dueDate, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   const dailyName = uniqueName('Daily');
@@ -16,8 +16,8 @@ test('a missed every-two-days chore appears first one day late, can be completed
   expect((await createChore(page, url, dailyChoreFields({ name: dailyName, slots: [{ time: '06:00' }] }))).status).toBe(201);
   const created = await createChore(page, url, dailyChoreFields({ name: overdueName, schedule: { kind: 'everyN', n: 2, unit: 'day' }, slots: [{ time: '09:00' }] }));
   expect(created.status).toBe(201);
-  await setNow(vnMs(dueDate, 9, 0));
-  await setNow(vnMs(completedDate, 9, 12));
+  await setNow(familyMs(dueDate, 9, 0));
+  await setNow(familyMs(completedDate, 9, 12));
   await page.reload();
   const cards = page.locator('.chore-card');
   await expect(cards.first()).toContainText(overdueName);
@@ -29,7 +29,7 @@ test('a missed every-two-days chore appears first one day late, can be completed
   const today = await getToday(page, url);
   const overdue = today.json.chores.find((chore: { id: number }) => chore.id === created.json.chore.id).overdue;
   expect(overdue.date).toBe(dueDate);
-  expect(overdue.slots[0].mark).toMatchObject({ markedAt: vnMs(completedDate, 9, 12) });
+  expect(overdue.slots[0].mark).toMatchObject({ markedAt: familyMs(completedDate, 9, 12) });
   await expect(cards.first()).not.toContainText('1 day late');
 
   await historyButton(page).click();

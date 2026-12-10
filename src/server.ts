@@ -37,7 +37,6 @@ import {
   listTodayChores,
   openDb,
   overdueDate,
-  recordedThrough,
   leaveIfNoPhone,
   rejoinMember,
   removeMember,
@@ -73,7 +72,7 @@ import { createPusher, type MarkEvent, type Pusher } from "./push";
 import { createReminders } from "./reminders";
 import { DEFAULT_PORT, PUBLIC_URL, startLink, type Role } from "./shared/constants";
 import { t } from "./shared/i18n";
-import { isValidDate, now, setNowOverride, vnDate } from "./time";
+import { isValidDate, knownTimeZone, localDate, now, serverTimeZone, setNowOverride } from "./time";
 
 type StartOptions = {
   dataDir: string;
@@ -405,6 +404,9 @@ export function startServer(opts: StartOptions): AppServer {
         code,
         familyKey: randomBytes(32).toString("base64url"),
         name: familyName,
+        // The starting phone's zone; a missing or unknown one falls back to the server's.
+        // shortcut: zone fixed at start, add a settings choice if families move.
+        timeZone: knownTimeZone(body.timeZone) ?? serverTimeZone(),
         member: { ...value, createdAt: timestamp },
         sample: { name: t(value.language, "sample.waterPlants"), emoji: "🪴" },
       });
@@ -504,12 +506,15 @@ export function startServer(opts: StartOptions): AppServer {
    * of every tick stopping at CLOCK_BEHIND because the start tick used the real date.
    */
   function rewindTestDay(nowMs: number): void {
-    const today = vnDate(nowMs);
     db.transaction(() => {
-      const recorded = recordedThrough(db);
-      if (recorded === null || today >= recorded) return;
-      db.query("UPDATE family SET recordedThrough = ?").run(vnDate(nowMs - 86_400_000));
-      db.query("DELETE FROM slotDay WHERE date >= ?").run(today);
+      for (const family of db.query<Family, []>("SELECT * FROM family").all()) {
+        const today = localDate(nowMs, family.timeZone);
+        if (family.recordedThrough === null || today >= family.recordedThrough) continue;
+        db.query("UPDATE family SET recordedThrough = ? WHERE id = ?").run(localDate(nowMs - 86_400_000, family.timeZone), family.id);
+        db.query(`
+          DELETE FROM slotDay WHERE date >= ? AND slotId IN (SELECT slot.id FROM slot JOIN chore ON chore.id = slot.choreId WHERE chore.familyId = ?)
+        `).run(today, family.id);
+      }
     }).immediate();
   }
 
@@ -599,7 +604,7 @@ export function startServer(opts: StartOptions): AppServer {
           if (!family || !member) return apiError(401, "NO_ACCESS", null);
 
           const currentNow = now();
-          const date = vnDate(currentNow);
+          const date = localDate(currentNow, device.timeZone);
           const body = {
             now: currentNow,
             date,
@@ -612,6 +617,7 @@ export function startServer(opts: StartOptions): AppServer {
             },
             familyName: family.name,
             familyKey: family.familyKey,
+            timeZone: family.timeZone,
             ownerMemberId: family.ownerMemberId,
             members: listMembers(db, family.id).map((listed) => todayMemberJson(db, listed)),
             chores: listTodayChores(db, date, member.id),
@@ -628,7 +634,7 @@ export function startServer(opts: StartOptions): AppServer {
           if (!family) return apiError(401, "NO_ACCESS", null);
           const params = new URL(request.url).searchParams;
           const before = params.get("before");
-          const today = vnDate(now());
+          const today = localDate(now(), device.timeZone);
           if (before !== null && (!isValidDate(before) || before > today)) {
             return apiError(422, "DATE_INVALID", "before");
           }
@@ -640,7 +646,7 @@ export function startServer(opts: StartOptions): AppServer {
               return apiError(404, "CHORE_NOT_FOUND", "choreId");
             }
           }
-          return Response.json(historyPage(db, family.createdAt, before, choreId, device.memberId));
+          return Response.json(historyPage(db, family, before, choreId, device.memberId));
         },
         "/api/push-key": (request) => {
           if (request.method !== "GET") return apiError(404, "NOT_FOUND", null);
@@ -695,13 +701,13 @@ export function startServer(opts: StartOptions): AppServer {
           // Someone else's private slot answers exactly as a missing one.
           const seen = slot !== null && canSeeChore(db, device.memberId, slot.choreId);
           const currentNow = now();
-          const today = vnDate(currentNow);
+          const today = localDate(currentNow, device.timeZone);
           if (!isValidDate(date) || (date !== today && (!seen || date !== overdueDate(db, slotId, today)))) {
             return apiError(409, "DAY_OVER", "date");
           }
           if (request.method === "DELETE" && date !== today) {
             const existing = getMark(db, date, slotId);
-            if (existing && vnDate(existing.markedAt) !== today) return apiError(409, "DAY_OVER", "date");
+            if (existing && localDate(existing.markedAt, device.timeZone) !== today) return apiError(409, "DAY_OVER", "date");
           }
 
           if (request.method === "PUT") {
@@ -845,7 +851,7 @@ export function startServer(opts: StartOptions): AppServer {
           const device = currentDevice(request);
           if (!device) return apiError(401, "NO_ACCESS", null);
           const currentNow = now();
-          const today = vnDate(currentNow);
+          const today = localDate(currentNow, device.timeZone);
           const checked = checkChoreFields(body, { partial: false, today });
           if (!checked.ok) return apiError(422, checked.code, checked.field);
           const { name, emoji, note, schedule, slots } = checked.value;
@@ -886,7 +892,7 @@ export function startServer(opts: StartOptions): AppServer {
             return new Response(null, { status: 204 });
           }
 
-          const today = vnDate(currentNow);
+          const today = localDate(currentNow, device.timeZone);
           const checked = checkChoreFields(body, { partial: true, today });
           if (!checked.ok) return apiError(422, checked.code, checked.field);
           if (Object.keys(checked.value).length === 0) return apiError(422, "NOTHING_TO_CHANGE", null);
@@ -927,7 +933,7 @@ export function startServer(opts: StartOptions): AppServer {
             return Response.json({ skip: result.skip }, { status: result.created ? 201 : 200 });
           }
 
-          const result = unskipTurn(db, choreId, device.memberId, vnDate(now()));
+          const result = unskipTurn(db, choreId, device.memberId, localDate(now(), device.timeZone));
           if (!result.ok) {
             if (result.code === "NOT_YOUR_SKIP") {
               return Response.json({ error: { code: result.code, field: "choreId" }, skip: result.skip }, { status: 403 });

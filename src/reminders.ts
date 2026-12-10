@@ -1,10 +1,10 @@
 import type { Database } from "bun:sqlite";
 
-import { advanceFromLastDone, getMark, getSkip, liveSlots, minutesOf, overdueDate, recordedThrough, recordToday, scheduleFromRow, type ChoreRow } from "./db";
+import { advanceFromLastDone, getMark, getSkip, liveSlots, minutesOf, overdueDate, recordToday, scheduleFromRow, type ChoreRow, type Family } from "./db";
 import type { PushEvent, Pusher } from "./push";
 import { isDue, isPausedOn } from "./schedule";
 import { isEveryDay } from "./shared/constants";
-import { addDays, daysBetween, now, vnDate, vnMinutesOfDay } from "./time";
+import { addDays, daysBetween, localDate, minutesOfDay, now } from "./time";
 
 const LATE_CAP = 21 * 60;
 
@@ -20,8 +20,8 @@ type TodayRow = {
 } & Pick<ChoreRow, "scheduleKind" | "weekdays" | "everyN" | "everyUnit" | "anchorDate" | "fromLastDone" | "monthDays" | "allDay">;
 
 /** Rows for dates the server was off: current state, both claims skipped, nothing sent. */
-function fillMissedDates(db: Database, from: string, today: string): void {
-  const live = liveSlots(db);
+function fillMissedDates(db: Database, familyId: number, from: string, today: string): void {
+  const live = liveSlots(db, familyId);
   const insert = db.query(`
     INSERT OR IGNORE INTO slotDay (date, slotId, time, paused, reminder, late, allDay) VALUES (?, ?, ?, ?, 'skipped', 'skipped', ?)
   `);
@@ -33,32 +33,41 @@ function fillMissedDates(db: Database, from: string, today: string): void {
   }
 }
 
-/** One tick's writes. Returns the alerts it claimed (the caller sends them after commit), or "behind". */
-function claimAlerts(db: Database, nowMs: number): PushEvent[] | "behind" {
-  const { firstAt } = db.query<{ firstAt: number | null }, []>("SELECT MIN(createdAt) AS firstAt FROM family").get()!;
-  if (firstAt === null) return [];
-  const today = vnDate(nowMs);
-  const through = recordedThrough(db);
-  if (through !== null && today < through) return "behind";
-  const firstMissed = through === null ? vnDate(firstAt) : addDays(through, 1);
-  // Before the fill, so days the server was off see where the turn moved.
-  advanceFromLastDone(db, today);
-  fillMissedDates(db, firstMissed, today);
-  recordToday(db, nowMs, "tick");
-  // Every family ticks together, so a new family never gets days from before it started.
-  db.query("UPDATE family SET recordedThrough = ?").run(today);
+/** One tick's writes for every family, each on its own clock. The caller sends the alerts after commit. */
+function claimAlerts(db: Database, nowMs: number): { events: PushEvent[]; behind: boolean } {
+  const result = { events: [] as PushEvent[], behind: false };
+  for (const family of db.query<Family, []>("SELECT * FROM family ORDER BY id").all()) {
+    const events = claimFamilyAlerts(db, family, nowMs);
+    if (events === "behind") result.behind = true;
+    else result.events.push(...events);
+  }
+  return result;
+}
 
-  const m = vnMinutesOfDay(nowMs);
-  const rows = db.query<TodayRow, [string]>(`
+/** One family's writes, in its own time zone. Returns the alerts it claimed, or "behind". */
+function claimFamilyAlerts(db: Database, family: Family, nowMs: number): PushEvent[] | "behind" {
+  const today = localDate(nowMs, family.timeZone);
+  const through = family.recordedThrough;
+  if (through !== null && today < through) return "behind";
+  // A new family starts from its own first day, never from days before it started.
+  const firstMissed = through === null ? localDate(family.createdAt, family.timeZone) : addDays(through, 1);
+  // Before the fill, so days the server was off see where the turn moved.
+  advanceFromLastDone(db, family, today);
+  fillMissedDates(db, family.id, firstMissed, today);
+  recordToday(db, family.id, nowMs, "tick");
+  db.query("UPDATE family SET recordedThrough = ? WHERE id = ?").run(today, family.id);
+
+  const m = minutesOfDay(nowMs, family.timeZone);
+  const rows = db.query<TodayRow, [string, number]>(`
     SELECT slotDay.slotId, slotDay.time, slotDay.paused, chore.id AS choreId,
       chore.name AS choreName, chore.emoji AS choreEmoji,
       chore.scheduleKind, chore.weekdays, chore.everyN, chore.everyUnit, chore.anchorDate, chore.fromLastDone, chore.monthDays, chore.allDay,
       EXISTS (SELECT 1 FROM mark WHERE mark.date = slotDay.date AND mark.slotId = slotDay.slotId) AS marked,
       EXISTS (SELECT 1 FROM skip WHERE skip.choreId = chore.id AND skip.date = slotDay.date) AS skipped
     FROM slotDay JOIN slot ON slot.id = slotDay.slotId JOIN chore ON chore.id = slot.choreId
-    WHERE slotDay.date = ?1
+    WHERE slotDay.date = ?1 AND chore.familyId = ?2
     ORDER BY slotDay.time, slotDay.slotId
-  `).all(today);
+  `).all(today, family.id);
   // The IS NULL guard is the claim: only the tick that changes the row sends.
   const claim = (column: "reminder" | "late", value: "sent" | "skipped", slotId: number) => db
     .query(`UPDATE slotDay SET ${column} = ? WHERE date = ? AND slotId = ? AND ${column} IS NULL`)
@@ -82,7 +91,7 @@ function claimAlerts(db: Database, nowMs: number): PushEvent[] | "behind" {
       events.push({ kind: "reminder", ...facts });
     }
   }
-  for (const slot of liveSlots(db)) {
+  for (const slot of liveSlots(db, family.id)) {
     const date = overdueDate(db, slot.slotId, today);
     if (date === null || getMark(db, date, slot.slotId)) continue;
     const t = minutesOf(slot.time);
@@ -110,22 +119,18 @@ export function createReminders(
   let behind = false;
 
   function tick(): void {
-    let events: PushEvent[] | "behind";
+    let claimed: { events: PushEvent[]; behind: boolean };
     try {
-      events = db.transaction(() => claimAlerts(db, now())).immediate();
+      claimed = db.transaction(() => claimAlerts(db, now())).immediate();
     } catch (error) {
       log(`TICK_FAILED ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
-    // Logged once per stretch of a clock behind, not every minute.
-    if (events === "behind") {
-      if (!behind) log("CLOCK_BEHIND");
-      behind = true;
-      return;
-    }
-    behind = false;
+    // Logged once per stretch of a clock behind, not every minute. A family behind writes nothing; the others tick on.
+    if (claimed.behind && !behind) log("CLOCK_BEHIND");
+    behind = claimed.behind;
     // Sent synchronously after commit, so recipients (and mutes) are read at claim time.
-    for (const event of events) pusher.send(event);
+    for (const event of claimed.events) pusher.send(event);
   }
 
   function schedule(): void {

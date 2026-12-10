@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
 import { uniqueName, joinAsNewMember, DOG, slotSwitch, dismissInstallGuideIfShown } from './helpers/family';
 import { seedDogChore } from './helpers/server';
-import { addDaysISO, vnMs } from './helpers/vietnam-time';
-import { historyButton, historyRow, vnToday } from './phase3/helpers';
+import { addDaysISO, familyMs } from './helpers/family-time';
+import { historyButton, historyRow, familyToday } from './phase3/helpers';
 
 // User story: "As a family member, I can change my name, color, or emoji in
 // settings, so that the family sees me as I want."
@@ -28,7 +28,7 @@ test('settings — given I change my emoji, my past and new marks show the new e
   await page.getByRole('button', { name: 'Save' }).click();
 
   // Round 11: Today shows no member emoji, so read the mark the next day in History.
-  await setNow(vnMs(addDaysISO(vnToday(), 1), 9, 0));
+  await setNow(familyMs(addDaysISO(familyToday(), 1), 9, 0));
   const context2 = await browser.newContext();
   const page2 = await context2.newPage();
   const viewer = uniqueName('EmojiViewer');

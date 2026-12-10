@@ -227,10 +227,13 @@ describe("i18n", () => {
     }
   });
 
-  test("hm formats Vietnam time, including the day boundary", () => {
-    expect(hm(Date.UTC(2026, 8, 26, 17, 0))).toBe("0:00");
-    expect(hm(Date.UTC(2026, 8, 27, 0, 12))).toBe("7:12");
-    expect(hm(Date.UTC(2026, 8, 27, 12, 5))).toBe("19:05");
+  test("hm formats the family's own time, including the day boundary", () => {
+    expect(hm(Date.UTC(2026, 8, 26, 17, 0), "Asia/Ho_Chi_Minh")).toBe("0:00");
+    expect(hm(Date.UTC(2026, 8, 27, 0, 12), "Asia/Ho_Chi_Minh")).toBe("7:12");
+    expect(hm(Date.UTC(2026, 8, 27, 12, 5), "Asia/Ho_Chi_Minh")).toBe("19:05");
+    // 23:00 UTC is 19:00 in New York in summer (UTC-4) and 18:00 in winter (UTC-5).
+    expect(hm(Date.UTC(2026, 8, 27, 23, 0), "America/New_York")).toBe("19:00");
+    expect(hm(Date.UTC(2026, 11, 9, 23, 0), "America/New_York")).toBe("18:00");
   });
 
 });

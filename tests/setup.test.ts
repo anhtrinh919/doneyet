@@ -46,6 +46,24 @@ afterEach(() => {
 });
 
 describe("setup command", () => {
+  test("the first family takes the server's own zone, from TZ", () => {
+    const dataDir = temporaryDirectory("toggle-setup-zone-");
+    const result = Bun.spawnSync({
+      cmd: ["bun", "src/setup.ts"],
+      cwd: join(import.meta.dir, ".."),
+      env: { ...process.env, TOGGLE_DATA_DIR: dataDir, TZ: "America/New_York" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode).toBe(0);
+    const db = openDb(dataDir);
+    try {
+      expect(getFamily(db, 1)?.timeZone).toBe("America/New_York");
+    } finally {
+      db.close();
+    }
+  });
+
   test("prints the link on the address TOGGLE_PUBLIC_URL names, without a doubled slash", () => {
     const dataDir = temporaryDirectory("toggle-setup-url-");
     const result = Bun.spawnSync({

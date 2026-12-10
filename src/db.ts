@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { isEveryDay, type ChoreJson, type Language, type RepeatUnit, type Role, type Schedule } from "./shared/constants";
 import { planSlots, type CheckedChoreFields, type SlotPlan } from "./chore-fields";
 import { addInterval, compareChores, isDue, isPausedOn, maskToMonthDays, maskToWeekdays, weekdaysToMask } from "./schedule";
-import { addDays, daysBetween, now, vnDate, vnMinutesOfDay } from "./time";
+import { addDays, daysBetween, localDate, minutesOfDay, now } from "./time";
 
 export type Family = {
   id: number;
@@ -16,6 +16,8 @@ export type Family = {
   createdAt: number;
   recordedThrough: string | null;
   name: string;
+  /** IANA name; the family's days, slot times and alerts follow it. */
+  timeZone: string;
 };
 
 export type Member = {
@@ -42,7 +44,7 @@ export type Device = {
 };
 
 /** A device with its member's family: every route acts inside that family. */
-export type CallerDevice = Device & { familyId: number };
+export type CallerDevice = Device & { familyId: number; timeZone: string };
 
 export type Mark = {
   date: string;
@@ -79,6 +81,7 @@ export type ChoreRow = {
   createdAt: number;
   createdBy: number | null;
   private: 0 | 1;
+  familyId: number;
 };
 
 export type SlotRow = {
@@ -204,7 +207,9 @@ function checkOwnerExists(db: Database): void {
   }
 }
 
-const MIGRATIONS = [migrateToV1, migrateToV2, migrateToV3, migrateToV4, migrateToV5, migrateToV6, migrateToV7, migrateToV8, migrateToV9, migrateToV10];
+const MIGRATIONS = [migrateToV1, migrateToV2, migrateToV3, migrateToV4, migrateToV5, migrateToV6, migrateToV7, migrateToV8, migrateToV9, migrateToV10, migrateToV11];
+/** Every family started before v11 ran on this zone. */
+const OLD_FAMILIES_ZONE = "Asia/Ho_Chi_Minh";
 // One place for the newest version, so a new step can't leave the "newer data" check behind.
 const LATEST_VERSION = MIGRATIONS.length;
 
@@ -333,8 +338,8 @@ function migrateToV2(db: Database, dataDir: string): void {
 
     const createdAt = family()?.createdAt;
     if (createdAt !== undefined) {
-      const start = vnDate(createdAt);
-      const yesterday = vnDate(now() - 86_400_000);
+      const start = localDate(createdAt, OLD_FAMILIES_ZONE);
+      const yesterday = localDate(now() - 86_400_000, OLD_FAMILIES_ZONE);
       const slots = db.query<ChoreRow & { slotId: number; time: string; removedAt: number | null }, []>(`
         SELECT chore.*, slot.id AS slotId, slot.time, slot.removedAt FROM slot JOIN chore ON chore.id = slot.choreId
       `).all();
@@ -343,9 +348,9 @@ function migrateToV2(db: Database, dataDir: string): void {
       `);
       for (let date = start; date <= yesterday; date = addDays(date, 1)) {
         for (const slot of slots) {
-          const live = vnDate(slot.createdAt) <= date
-            && (slot.deletedAt === null || vnDate(slot.deletedAt) > date)
-            && (slot.removedAt === null || vnDate(slot.removedAt) > date);
+          const live = localDate(slot.createdAt, OLD_FAMILIES_ZONE) <= date
+            && (slot.deletedAt === null || localDate(slot.deletedAt, OLD_FAMILIES_ZONE) > date)
+            && (slot.removedAt === null || localDate(slot.removedAt, OLD_FAMILIES_ZONE) > date);
           if (live && isDue(scheduleBeforeV6(slot), date)) insert.run(date, slot.slotId, slot.time);
         }
       }
@@ -584,6 +589,18 @@ function migrateToV10(db: Database, dataDir: string): void {
   }).immediate();
 }
 
+function migrateToV11(db: Database, dataDir: string): void {
+  if (userVersion(db) >= 11) return;
+  if (db.query("SELECT 1 FROM family LIMIT 1").get()) backupOrThrow(db, dataDir, 11);
+  db.transaction(() => {
+    if (userVersion(db) >= 11) return;
+    // No usable default: every new family names its zone.
+    db.run("ALTER TABLE family ADD COLUMN timeZone TEXT NOT NULL DEFAULT ''");
+    db.query("UPDATE family SET timeZone = ?").run(OLD_FAMILIES_ZONE);
+    db.run("PRAGMA user_version = 11");
+  }).immediate();
+}
+
 function checkForeignKeys(db: Database, version: number): void {
   if (db.query("PRAGMA foreign_key_check").all().length > 0) {
     throw new Error(`Migration to v${version} stopped: a row points at a missing row`);
@@ -604,13 +621,18 @@ export const ALL_DAY_TIME = "08:00";
 /** `HH:MM` as minutes after 00:00. */
 export const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
-/** Every live slot of a chore that is not deleted, with its chore's fields. */
-export function liveSlots(db: Database): (ChoreRow & { slotId: number; time: string })[] {
-  return db.query<ChoreRow & { slotId: number; time: string }, []>(`
+/** Every live slot of the family's chores that are not deleted, with its chore's fields. */
+export function liveSlots(db: Database, familyId: number): (ChoreRow & { slotId: number; time: string })[] {
+  return db.query<ChoreRow & { slotId: number; time: string }, [number]>(`
     SELECT chore.*, slot.id AS slotId, slot.time FROM slot JOIN chore ON chore.id = slot.choreId
-    WHERE slot.removedAt IS NULL AND chore.deletedAt IS NULL
-  `).all();
+    WHERE slot.removedAt IS NULL AND chore.deletedAt IS NULL AND chore.familyId = ?
+  `).all(familyId);
 }
+
+/** The time zone of the family a chore belongs to. */
+const choreZone = (db: Database, choreId: number) => db.query<{ timeZone: string }, [number]>(
+  "SELECT family.timeZone FROM chore JOIN family ON family.id = chore.familyId WHERE chore.id = ?",
+).get(choreId)!.timeZone;
 
 type SlotDayRow = { slotId: number; time: string; paused: 0 | 1; reminder: string | null; late: string | null; lateStart: 0 | 1 };
 
@@ -619,13 +641,14 @@ function recordedDay(db: Database, date: string, slotId: number): SlotDayRow | n
   return db.query<SlotDayRow, [string, number]>("SELECT * FROM slotDay WHERE date = ? AND slotId = ?").get(date, slotId);
 }
 
-function keepMarkedRows(db: Database, from: string, through: string): void {
+/** Rows for marked slots; with a family, only its slots (the v2 migration runs before chores have families). */
+function keepMarkedRows(db: Database, from: string, through: string, familyId?: number): void {
   db.query(`
     INSERT OR IGNORE INTO slotDay (date, slotId, time, paused, reminder, late)
     SELECT mark.date, mark.slotId, slot.time, 0, 'skipped', 'skipped'
     FROM mark JOIN slot ON slot.id = mark.slotId
-    WHERE mark.date BETWEEN ? AND ?
-  `).run(from, through);
+    WHERE mark.date BETWEEN ? AND ?${familyId === undefined ? "" : " AND slot.choreId IN (SELECT id FROM chore WHERE familyId = ?)"}
+  `).run(from, through, ...(familyId === undefined ? [] : [familyId]));
 }
 
 /**
@@ -633,12 +656,12 @@ function keepMarkedRows(db: Database, from: string, through: string): void {
  * skipped, or to today when it was paused or started late. A turn left undone stays, and is late.
  * Runs inside the caller's transaction.
  */
-export function advanceFromLastDone(db: Database, today: string): void {
-  const chores = db.query<ChoreRow, [string]>(`
-    SELECT * FROM chore WHERE deletedAt IS NULL AND scheduleKind = 'everyN' AND fromLastDone = 1 AND anchorDate < ?
-  `).all(today);
+export function advanceFromLastDone(db: Database, family: Pick<Family, "id" | "timeZone">, today: string): void {
+  const chores = db.query<ChoreRow, [string, number]>(`
+    SELECT * FROM chore WHERE deletedAt IS NULL AND scheduleKind = 'everyN' AND fromLastDone = 1 AND anchorDate < ? AND familyId = ?
+  `).all(today, family.id);
   const move = db.query("UPDATE chore SET anchorDate = ? WHERE id = ?");
-  const through = recordedThrough(db);
+  const through = recordedThrough(db, family.id);
   for (const chore of chores) {
     const turn = chore.anchorDate!;
     // shortcut: any one mark closes a turn with several times, and undoing it after the turn moved does not move it back; track done per turn if that matters.
@@ -649,7 +672,7 @@ export function advanceFromLastDone(db: Database, today: string): void {
       )
     `).get(chore.id, turn)!;
     if (at !== null) {
-      const doneOn = vnDate(at);
+      const doneOn = localDate(at, family.timeZone);
       if (doneOn < today) move.run(addInterval(doneOn, chore.everyN!, chore.everyUnit!), chore.id);
       continue;
     }
@@ -667,16 +690,19 @@ export function advanceFromLastDone(db: Database, today: string): void {
  * transaction. "write" mode also skips alerts whose time passed before the
  * slot became due (see contract: Recording today).
  */
-export function recordToday(db: Database, nowMs: number, mode: "tick" | "write"): void {
-  const date = vnDate(nowMs);
-  const through = recordedThrough(db);
-  if (through !== null && date < through) return;
-  advanceFromLastDone(db, date);
-  const minutes = vnMinutesOfDay(nowMs);
+export function recordToday(db: Database, familyId: number, nowMs: number, mode: "tick" | "write"): void {
+  const family = getFamily(db, familyId)!;
+  const date = localDate(nowMs, family.timeZone);
+  if (family.recordedThrough !== null && date < family.recordedThrough) return;
+  advanceFromLastDone(db, family, date);
+  const minutes = minutesOfDay(nowMs, family.timeZone);
   const existing = new Map(
-    db.query<SlotDayRow, [string]>("SELECT * FROM slotDay WHERE date = ?").all(date).map((row) => [row.slotId, row]),
+    db.query<SlotDayRow, [string, number]>(`
+      SELECT slotDay.* FROM slotDay JOIN slot ON slot.id = slotDay.slotId JOIN chore ON chore.id = slot.choreId
+      WHERE slotDay.date = ? AND chore.familyId = ?
+    `).all(date, familyId).map((row) => [row.slotId, row]),
   );
-  const live = liveSlots(db);
+  const live = liveSlots(db, familyId);
   const upsert = db.query(`
     INSERT INTO slotDay (date, slotId, time, paused, reminder, late, lateStart, allDay) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
     ON CONFLICT (date, slotId) DO UPDATE SET time = ?3, paused = ?4, reminder = ?5, late = ?6, lateStart = ?7, allDay = ?8
@@ -705,7 +731,7 @@ export function recordToday(db: Database, nowMs: number, mode: "tick" | "write")
   }
 
   // A slot marked today keeps a row even when no longer due; nothing sends for it.
-  keepMarkedRows(db, date, date);
+  keepMarkedRows(db, date, date, familyId);
 
   const drop = db.query("DELETE FROM slotDay WHERE date = ? AND slotId = ?");
   for (const slotId of existing.keys()) {
@@ -713,9 +739,9 @@ export function recordToday(db: Database, nowMs: number, mode: "tick" | "write")
   }
 }
 
-/** The one date every family is recorded through: all families tick together. */
-export function recordedThrough(db: Database): string | null {
-  return db.query<{ through: string | null }, []>("SELECT MAX(recordedThrough) AS through FROM family").get()!.through;
+/** The last date, in its own zone, the family's days are recorded through. */
+export function recordedThrough(db: Database, familyId: number): string | null {
+  return db.query<{ recordedThrough: string | null }, [number]>("SELECT recordedThrough FROM family WHERE id = ?").get(familyId)!.recordedThrough;
 }
 
 export function getFamily(db: Database, familyId: number): Family | null {
@@ -732,14 +758,15 @@ export function createFamily(
   family: Omit<Family, "id" | "ownerMemberId" | "recordedThrough">,
 ): void {
   db.query(`
-    INSERT OR IGNORE INTO family (id, familyKey, vapidPublicKey, vapidPrivateKey, createdAt, name)
-    VALUES (1, ?, ?, ?, ?, ?)
+    INSERT OR IGNORE INTO family (id, familyKey, vapidPublicKey, vapidPrivateKey, createdAt, name, timeZone)
+    VALUES (1, ?, ?, ?, ?, ?, ?)
   `).run(
     family.familyKey,
     family.vapidPublicKey,
     family.vapidPrivateKey,
     family.createdAt,
     family.name,
+    family.timeZone,
   );
 }
 
@@ -886,11 +913,12 @@ export function removeMember(
 /** Takes the member off its family's list, inside the caller's transaction. */
 function leaveFamily(db: Database, memberId: number, at: number): void {
   const nowMs = now();
-  recordToday(db, nowMs, "tick");
+  const { familyId } = db.query<{ familyId: number }, [number]>("SELECT familyId FROM member WHERE id = ?").get(memberId)!;
+  recordToday(db, familyId, nowMs, "tick");
   db.query("UPDATE member SET removedAt = ?, role = 'member' WHERE id = ?").run(at, memberId);
   db.query("DELETE FROM device WHERE memberId = ?").run(memberId);
   pauseRemovedPrivateChores(db);
-  recordToday(db, nowMs, "write");
+  recordToday(db, familyId, nowMs, "write");
 }
 
 /**
@@ -1015,7 +1043,10 @@ export function getInvite(db: Database, code: string): Invite | null {
  */
 export function startFamily(
   db: Database,
-  start: { code: string | null; familyKey: string; name: string; member: Omit<NewMember, "familyId">; sample: { name: string; emoji: string } },
+  start: {
+    code: string | null; familyKey: string; name: string; timeZone: string;
+    member: Omit<NewMember, "familyId">; sample: { name: string; emoji: string };
+  },
 ): { ok: true; family: Family; member: Member } | { ok: false; code: "LINK_INVALID" | "INVITE_USED" } {
   const at = start.member.createdAt;
   if (start.code !== null) {
@@ -1026,9 +1057,9 @@ export function startFamily(
   }
   // One push key pair serves the whole server.
   const familyId = Number(db.query(`
-    INSERT INTO family (familyKey, vapidPublicKey, vapidPrivateKey, createdAt, name)
-    SELECT ?, vapidPublicKey, vapidPrivateKey, ?, ? FROM family WHERE id = 1
-  `).run(start.familyKey, at, start.name).lastInsertRowid);
+    INSERT INTO family (familyKey, vapidPublicKey, vapidPrivateKey, createdAt, name, timeZone)
+    SELECT ?, vapidPublicKey, vapidPrivateKey, ?, ?, ? FROM family WHERE id = 1
+  `).run(start.familyKey, at, start.name, start.timeZone).lastInsertRowid);
   if (start.code !== null) db.query("UPDATE invite SET familyId = ? WHERE code = ?").run(familyId, start.code);
   const inserted = insertMember(db, { ...start.member, familyId });
   if (!inserted.ok) throw new Error("A new family already had a member");
@@ -1101,7 +1132,9 @@ export function insertDevice(
 
 export function getDeviceByKey(db: Database, deviceKey: string): CallerDevice | null {
   return db.query<CallerDevice, [string]>(`
-    SELECT device.*, member.familyId FROM device JOIN member ON member.id = device.memberId WHERE device.deviceKey = ?
+    SELECT device.*, member.familyId, family.timeZone FROM device
+    JOIN member ON member.id = device.memberId JOIN family ON family.id = member.familyId
+    WHERE device.deviceKey = ?
   `).get(deviceKey);
 }
 
@@ -1175,6 +1208,7 @@ type PushTarget = Omit<Device, "pushEndpoint" | "pushP256dh" | "pushAuth"> & {
   language: Language;
   vapidPublicKey: string;
   vapidPrivateKey: string;
+  timeZone: string;
 };
 
 /**
@@ -1187,7 +1221,7 @@ export function pushTargets(
   choreId: number,
 ): PushTarget[] {
   return db.query<PushTarget, [number | null, number]>(`
-    SELECT device.*, member.language, family.vapidPublicKey, family.vapidPrivateKey
+    SELECT device.*, member.language, family.vapidPublicKey, family.vapidPrivateKey, family.timeZone
     FROM device
     JOIN member ON member.id = device.memberId
     JOIN family ON family.id = member.familyId
@@ -1205,7 +1239,7 @@ export function pushTargets(
 /** One member's devices with alerts on; mutes do not apply. */
 export function memberPushTargets(db: Database, memberId: number): PushTarget[] {
   return db.query<PushTarget, [number]>(`
-    SELECT device.*, member.language, family.vapidPublicKey, family.vapidPrivateKey
+    SELECT device.*, member.language, family.vapidPublicKey, family.vapidPrivateKey, family.timeZone
     FROM device
     JOIN member ON member.id = device.memberId
     JOIN family ON family.id = member.familyId
@@ -1246,7 +1280,7 @@ export function insertMark(
     if (slot.removedAt !== null) return { ok: false as const, code: "SLOT_REMOVED" as const };
     const { chore, ...facts } = alertFacts(db, slot);
     if (chore.deletedAt !== null) return { ok: false as const, code: "CHORE_DELETED" as const };
-    const recorded = candidate.date === vnDate(candidate.markedAt) ? null : recordedDay(db, candidate.date, candidate.slotId);
+    const recorded = candidate.date === localDate(candidate.markedAt, choreZone(db, chore.id)) ? null : recordedDay(db, candidate.date, candidate.slotId);
     const paused = recorded === null
       ? isPausedOn(chore.paused === 1, chore.pausedUntil, candidate.date)
       : recorded.paused === 1;
@@ -1284,7 +1318,8 @@ export function deleteMark(
       WHERE date = ? AND slotId = ? AND memberId = ?
       RETURNING *
     `).get(date, slotId, memberId);
-    recordToday(db, nowMs, "tick");
+    const member = db.query<{ familyId: number }, [number]>("SELECT familyId FROM member WHERE id = ?").get(memberId);
+    if (member) recordToday(db, member.familyId, nowMs, "tick");
     if (!deleted) return null;
     const { chore: _chore, ...facts } = alertFacts(db, getSlot(db, slotId)!);
     return { ...deleted, ...facts };
@@ -1301,7 +1336,7 @@ export function insertChore(
   const { schedule } = chore;
   const insert = db.transaction(() => {
     const nowMs = now();
-    recordToday(db, nowMs, "tick");
+    recordToday(db, chore.familyId, nowMs, "tick");
     const choreId = Number(db.query(`
       INSERT INTO chore (name, emoji, note, scheduleKind, weekdays, everyN, everyUnit, anchorDate, fromLastDone, monthDays,
         allDay, createdAt, createdBy, private, familyId)
@@ -1320,7 +1355,7 @@ export function insertChore(
     ).lastInsertRowid);
     const addSlot = db.query("INSERT INTO slot (choreId, time) VALUES (?, ?)");
     for (const time of times.length === 0 ? [ALL_DAY_TIME] : times) addSlot.run(choreId, time);
-    recordToday(db, nowMs, "write");
+    recordToday(db, chore.familyId, nowMs, "write");
     return choreId;
   });
 
@@ -1386,7 +1421,7 @@ function lateTurn(db: Database, slotId: number, today: string): string | null {
   const date = overdueDate(db, slotId, today);
   if (date === null) return null;
   const mark = getMark(db, date, slotId);
-  return mark === null || vnDate(mark.markedAt) === today ? date : null;
+  return mark === null || localDate(mark.markedAt, choreZone(db, getSlot(db, slotId)!.choreId)) === today ? date : null;
 }
 
 /** The chore's open turn: today when due and not paused, else its days-late turn. Skips do not count. */
@@ -1434,7 +1469,7 @@ export function skipTurn(
   const skip = db.transaction(() => {
     const chore = visibleLiveChore(db, memberId, choreId);
     if (!chore) return { ok: false as const, code: "CHORE_NOT_FOUND" as const };
-    const date = liveSlotIds(db, choreId).length === 1 ? openTurn(db, chore, vnDate(at)) : null;
+    const date = liveSlotIds(db, choreId).length === 1 ? openTurn(db, chore, localDate(at, choreZone(db, choreId))) : null;
     if (date === null) return { ok: false as const, code: "CANNOT_SKIP" as const };
     const existing = getSkip(db, choreId, date);
     if (existing) {
@@ -1596,7 +1631,7 @@ export function updateChore(
     const skippedTurn = plan ? openTurn(db, row, today) : null;
 
     const nowMs = now();
-    recordToday(db, nowMs, "tick");
+    recordToday(db, row.familyId, nowMs, "tick");
     const set: Record<string, string | number | null> = {};
     if (changes.name !== undefined) set.name = changes.name;
     if (changes.emoji !== undefined) set.emoji = changes.emoji;
@@ -1642,7 +1677,7 @@ export function updateChore(
     if (skippedTurn !== null && liveSlotIds(db, choreId).length >= 2) {
       db.query("DELETE FROM skip WHERE choreId = ? AND date = ?").run(choreId, skippedTurn);
     }
-    recordToday(db, nowMs, "write");
+    recordToday(db, row.familyId, nowMs, "write");
     return { ok: true as const };
   });
 
@@ -1652,9 +1687,11 @@ export function updateChore(
 export function deleteChore(db: Database, choreId: number, at: number): boolean {
   const remove = db.transaction(() => {
     const nowMs = now();
-    recordToday(db, nowMs, "tick");
+    const chore = db.query<{ familyId: number }, [number]>("SELECT familyId FROM chore WHERE id = ?").get(choreId);
+    if (!chore) return false;
+    recordToday(db, chore.familyId, nowMs, "tick");
     const deleted = db.query("UPDATE chore SET deletedAt = coalesce(deletedAt, ?) WHERE id = ?").run(at, choreId).changes > 0;
-    recordToday(db, nowMs, "write");
+    recordToday(db, chore.familyId, nowMs, "write");
     return deleted;
   });
 

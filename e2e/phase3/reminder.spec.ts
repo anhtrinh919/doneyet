@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember } from '../helpers/family';
 import { registerPushSubscription, stubPushManagerSubscribe } from '../helpers/push-inbox';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, patchChore } from '../phase2/helpers';
-import { addDays, reminderText, vnToday } from './helpers';
+import { addDays, reminderText, familyToday } from './helpers';
 
 // User story: "As a family member, I get a reminder at a chore's time, so
 // that nobody forgets it."
@@ -12,8 +12,8 @@ test('family member — given the 7:00 slot of a chore is not done, when it turn
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 6, 55));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 6, 55));
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -38,7 +38,7 @@ test('family member — given the 7:00 slot of a chore is not done, when it turn
   await joinAsNewMember(pageVi, url, familyKey, viName, 'vi');
   await registerPushSubscription(pageVi, pushInbox, viName);
 
-  await setNow(vnMs(day, 7, 0)); // WHEN: it turns 7:00 — one reminder tick
+  await setNow(familyMs(day, 7, 0)); // WHEN: it turns 7:00 — one reminder tick
 
   const enPush = await pushInbox.waitForMessage((m) => m.payload.body.startsWith('⏰') && m.payload.body.includes(choreName));
   expect(enPush.payload.title).toBe('DoneYet');
@@ -55,8 +55,8 @@ test('family member — given the slot was marked before 7:00, when it turns 7:0
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 6, 30));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 6, 30));
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -79,7 +79,7 @@ test('family member — given the slot was marked before 7:00, when it turns 7:0
   await joinAsNewMember(pageListener, url, familyKey, listenerName);
   await registerPushSubscription(pageListener, pushInbox, listenerName);
 
-  await setNow(vnMs(day, 7, 0)); // WHEN: it turns 7:00
+  await setNow(familyMs(day, 7, 0)); // WHEN: it turns 7:00
 
   await pushInbox.waitForMessage((m) => m.payload.body.includes(controlName)); // positive control: the unmarked slot DOES get a reminder
   await pushInbox.assertNoMessage((m) => m.payload.body.includes(markedName), 1500); // THEN: no reminder for the already-marked slot
@@ -91,8 +91,8 @@ test('family member — given the chore is paused that day, when its time comes,
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 6, 30));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 6, 30));
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -114,7 +114,7 @@ test('family member — given the chore is paused that day, when its time comes,
   await joinAsNewMember(pageListener, url, familyKey, listenerName);
   await registerPushSubscription(pageListener, pushInbox, listenerName);
 
-  await setNow(vnMs(day, 7, 0)); // WHEN: its time comes
+  await setNow(familyMs(day, 7, 0)); // WHEN: its time comes
 
   await pushInbox.waitForMessage((m) => m.payload.body.includes(controlName)); // positive control: the unpaused chore DOES get a reminder
   await pushInbox.assertNoMessage((m) => m.payload.body.includes(pausedName), 1500); // THEN: no reminder for the paused chore

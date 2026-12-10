@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { listTodayChores } from "./db";
+import { listTodayChores, type Family } from "./db";
 import type {
   HistoryChoreJson,
   HistoryDayJson,
@@ -8,7 +8,7 @@ import type {
   HistoryLineJson,
   HistoryOutcomeJson,
 } from "./shared/constants";
-import { addDays, now, vnDate } from "./time";
+import { addDays, localDate, now } from "./time";
 
 type ChipRow = { id: number; name: string; emoji: string; deletedAt: number | null };
 type LineRow = {
@@ -84,13 +84,13 @@ function linesForDate(db: Database, date: string, choreId: number | null, viewer
 /** A read-only page of recorded days before `before`, as `viewerId` may see it. Query fields are validated by the route. */
 export function historyPage(
   db: Database,
-  familyCreatedAt: number,
+  family: Pick<Family, "createdAt" | "timeZone">,
   before: string | null,
   choreId: number | null,
   viewerId: number,
 ): HistoryJson {
-  const today = vnDate(now());
-  const startDate = vnDate(familyCreatedAt);
+  const today = localDate(now(), family.timeZone);
+  const startDate = localDate(family.createdAt, family.timeZone);
   const end = before ?? today;
   const chores = chipOrder(db, today, viewerId);
   const days: HistoryDayJson[] = [];

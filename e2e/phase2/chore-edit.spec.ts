@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, patchChore, getToday } from './helpers';
 
 // User story: "As a manager, I can edit every part of a chore, so that a
@@ -12,7 +12,7 @@ test('manager — given a slot was marked today, editing the chore keeps that ma
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
   const day = '2026-05-12';
-  await setNow(vnMs(day, 8, 0));
+  await setNow(familyMs(day, 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -40,7 +40,7 @@ test('manager — given I remove a slot that holds marks, saving keeps those mar
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
   const day = '2026-05-13';
-  await setNow(vnMs(day, 8, 0));
+  await setNow(familyMs(day, 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 

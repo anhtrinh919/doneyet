@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, patchChore, getToday } from './helpers';
 
 // User story: "As a manager, I can pause a chore until a date, or until I
@@ -11,7 +11,7 @@ test('manager — given I pause a chore until 5 October, Today shows it greyed a
   page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-20', 8, 0));
+  await setNow(familyMs('2026-09-20', 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -32,7 +32,7 @@ test('manager — given a chore is paused, a member tapping it marks nothing', a
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
   const day = '2026-09-21';
-  await setNow(vnMs(day, 8, 0));
+  await setNow(familyMs(day, 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -63,7 +63,7 @@ test('manager — given the pause date passes, Today shows the chore back in its
   page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-22', 8, 0));
+  await setNow(familyMs('2026-09-22', 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -74,7 +74,7 @@ test('manager — given the pause date passes, Today shows the chore back in its
   const paused = await patchChore(page, url, choreId, { paused: true, pausedUntil: '2026-09-23' });
   expect(paused.status).toBe(200); // GIVEN: paused until 23 September
 
-  await setNow(vnMs('2026-09-23', 8, 0)); // the pause date itself
+  await setNow(familyMs('2026-09-23', 8, 0)); // the pause date itself
   const today = await getToday(page, url);
   const chore = today.json.chores?.find((c: { id: number }) => c.id === choreId);
   expect(chore?.pause).toBeNull();

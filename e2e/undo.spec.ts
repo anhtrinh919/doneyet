@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { uniqueName, joinAsNewMember, DOG, slotSwitch, slotRow, dismissInstallGuideIfShown } from './helpers/family';
 import { seedDogChore } from './helpers/server';
 import { registerPushSubscription, stubPushManagerSubscribe } from './helpers/push-inbox';
-import { vnMs } from './helpers/vietnam-time';
+import { familyMs } from './helpers/family-time';
 
 // User story: "As a family member, I can undo my own tap, so that a wrong
 // mark gets fixed."
@@ -13,14 +13,14 @@ test('undo — given I marked a feed hours ago, undoing it shows not done', asyn
 }) => {
   const { url, familyKey, setNow, dataDir } = isolatedServer;
   seedDogChore(dataDir);
-  await setNow(vnMs('2026-04-01', 7, 0));
+  await setNow(familyMs('2026-04-01', 7, 0));
   const name = uniqueName('Undoer');
   await joinAsNewMember(page, url, familyKey, name);
   await page.reload();
   await slotSwitch(page, DOG, '7:00').click();
   await expect(page.getByText('Done by you')).toBeVisible();
 
-  await setNow(vnMs('2026-04-01', 14, 0));
+  await setNow(familyMs('2026-04-01', 14, 0));
   await page.reload();
   await slotSwitch(page, DOG, '7:00').click(); // flip back = undo
 

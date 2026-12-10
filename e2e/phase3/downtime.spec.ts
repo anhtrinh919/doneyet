@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember } from '../helpers/family';
 import { registerPushSubscription, stubPushManagerSubscribe } from '../helpers/push-inbox';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { createChore, dailyChoreFields } from '../phase2/helpers';
-import { addDays, vnToday } from './helpers';
+import { addDays, familyToday } from './helpers';
 
 // User story: "As a family member, I still get a missed reminder after the
 // home PC was off, so that downtime does not hide a chore."
@@ -12,8 +12,8 @@ test('family member — given the PC was off at 7:00 and comes back at 7:20, whe
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 6, 55)); // GIVEN: the PC was on just before 7:00
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 6, 55)); // GIVEN: the PC was on just before 7:00
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -32,7 +32,7 @@ test('family member — given the PC was off at 7:00 and comes back at 7:20, whe
 
   // GIVEN: the PC was off through 7:00 (no tick ran at 7:00) — WHEN: it
   // starts back up at 7:20, having skipped straight from 6:55 to 7:20.
-  await setNow(vnMs(day, 7, 20));
+  await setNow(familyMs(day, 7, 20));
 
   const reminder = await pushInbox.waitForMessage((m) => m.payload.body.includes(choreName));
   expect(reminder.payload.body.startsWith('⏰')).toBe(true); // THEN: it sends the 7:00 reminder
@@ -44,9 +44,9 @@ test('family member — given the PC comes back at 8:30, when it starts, then it
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day1 = addDays(vnToday(), 1);
+  const day1 = addDays(familyToday(), 1);
   const day2 = addDays(day1, 1);
-  await setNow(vnMs(day1, 6, 50)); // GIVEN: day1's 7:00 slot exists, not done
+  await setNow(familyMs(day1, 6, 50)); // GIVEN: day1's 7:00 slot exists, not done
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -66,7 +66,7 @@ test('family member — given the PC comes back at 8:30, when it starts, then it
 
   // WHEN: the PC comes back at 8:30 the NEXT day — it skipped all of day1's
   // remaining hours and day2's morning in one jump.
-  await setNow(vnMs(day2, 8, 30));
+  await setNow(familyMs(day2, 8, 30));
 
   const late = await pushInbox.waitForMessage((m) => m.payload.tag === `${day2}-${slotId}`);
   expect(late.payload.body.startsWith('⚠️')).toBe(true); // THEN: only the late alert

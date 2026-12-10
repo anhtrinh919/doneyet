@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { sharedFamilyKey, uniqueName, joinAsNewMember, DOG, slotSwitch, dismissInstallGuideIfShown } from './helpers/family';
 import { seedDogChore } from './helpers/server';
-import { vnMs, addDaysISO } from './helpers/vietnam-time';
+import { familyMs, addDaysISO } from './helpers/family-time';
 
 // User story: "As a family member, I can see today's two feeds when I open
 // DoneYet, so that I know without asking."
@@ -48,17 +48,17 @@ test('today — given yesterday\'s feeds were marked, when it turns 00:00, Today
   const day0 = '2026-01-10';
   await joinAsNewMember(page, url, familyKey, uniqueName('Rollover'));
 
-  await setNow(vnMs(day0, 8, 0));
+  await setNow(familyMs(day0, 8, 0));
   await page.reload();
   await slotSwitch(page, DOG, '7:00').click();
   await expect(page.getByText('Done by you').first()).toBeVisible();
 
-  await setNow(vnMs(day0, 19, 0));
+  await setNow(familyMs(day0, 19, 0));
   await page.reload();
   await slotSwitch(page, DOG, '19:00').click();
   await expect(page.getByText('Done by you')).toHaveCount(2);
 
-  await setNow(vnMs(addDaysISO(day0, 1), 0, 5));
+  await setNow(familyMs(addDaysISO(day0, 1), 0, 5));
   await page.reload();
 
   await expect(page.getByText('Not done yet')).toHaveCount(2);

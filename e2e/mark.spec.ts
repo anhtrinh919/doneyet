@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { sharedFamilyKey, uniqueName, joinAsNewMember, DOG, slotSwitch, slotRow, dismissInstallGuideIfShown } from './helpers/family';
 import { seedDogChore } from './helpers/server';
-import { vnMs, vnTime } from './helpers/vietnam-time';
+import { familyMs, familyTime } from './helpers/family-time';
 
 // User story: "As a family member, I can mark the dog's morning or evening
 // feed with one tap, so that nobody feeds him twice."
@@ -12,7 +12,7 @@ test('mark — given the morning feed is not done, tapping it at any time that d
 }) => {
   const { url, familyKey, setNow, dataDir } = isolatedServer;
   seedDogChore(dataDir);
-  const tapMs = vnMs('2026-02-03', 11, 30);
+  const tapMs = familyMs('2026-02-03', 11, 30);
   await setNow(tapMs);
   await joinAsNewMember(page, url, familyKey, uniqueName('Tapper'));
   await page.reload();
@@ -22,7 +22,7 @@ test('mark — given the morning feed is not done, tapping it at any time that d
   // Design frame 06: your own mark shows as "Done by you" (not your literal
   // name) plus your avatar's color/emoji and the time.
   await expect(page.getByText('Done by you')).toBeVisible();
-  await expect(page.getByText(`at ${vnTime(tapMs)}`)).toBeVisible();
+  await expect(page.getByText(`at ${familyTime(tapMs)}`)).toBeVisible();
 });
 
 test('mark — given another member marked it a moment before me, my tap shows "Already done by <name>"', async ({

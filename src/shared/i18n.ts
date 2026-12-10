@@ -1,5 +1,6 @@
 // The one place for every word DoneYet shows. Server and page both import
 // this, so a string is never typed twice. No node/bun-specific import here.
+import { minutesOfDay } from "../time";
 import { isEveryDay, type RepeatUnit, type Schedule } from "./constants";
 
 export type Lang = "en" | "vi";
@@ -689,13 +690,8 @@ export function scheduleSummary(lang: Lang, schedule: Schedule, times: (string |
   return `${head} · ${times.map((time) => slotLabel(lang, time)).join(", ")}`;
 }
 
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-
-/** UTC ms -> Vietnam-time "H:mm", e.g. "7:12", "19:05", "0:00". */
-export function hm(ms: number): string {
-  const minutesOfDay = Math.floor((ms + VN_OFFSET_MS) / 60_000) % (24 * 60);
-  const positive = ((minutesOfDay % (24 * 60)) + 24 * 60) % (24 * 60);
-  const hours = Math.floor(positive / 60);
-  const minutes = positive % 60;
-  return `${hours}:${String(minutes).padStart(2, "0")}`;
+/** UTC ms -> "H:mm" in the family's time zone, e.g. "7:12", "19:05", "0:00". */
+export function hm(ms: number, timeZone: string): string {
+  const minutes = minutesOfDay(ms, timeZone);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addDaysISO, vnDate } from '../helpers/vietnam-time';
+import { addDaysISO, familyDate } from '../helpers/family-time';
 
 /**
  * Phase-3-only test plumbing. None of the interfaces or screens here exist
@@ -10,18 +10,18 @@ import { addDaysISO, vnDate } from '../helpers/vietnam-time';
  * uses for `.chore-card`.
  */
 
-// ---- Dates anchored to the real Vietnam "today", never a hard-coded
+// ---- Dates anchored to the family's real "today", never a hard-coded
 // calendar date — src/setup.ts always stamps the isolated server's
 // family.createdAt from the real clock (it runs before any test-controlled
 // setNow exists), so a literal date will eventually fall before History's
 // start date once the real day moves past it. Every phase3 spec derives its
-// day(s) from `vnToday()` instead, and sets the fake clock no earlier than
+// day(s) from `familyToday()` instead, and sets the fake clock no earlier than
 // that (a clock *time* earlier than real time on day0 is fine — History's
 // start date is date-level only). ----
 
-/** The real Vietnam calendar date right now (`YYYY-MM-DD`). */
-export function vnToday(): string {
-  return vnDate(Date.now());
+/** The family's real calendar date right now (`YYYY-MM-DD`). */
+export function familyToday(): string {
+  return familyDate(Date.now());
 }
 
 /** `date`, `days` calendar days later (or earlier, if negative). */

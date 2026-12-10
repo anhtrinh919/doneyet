@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { deleteMark, insertChore, insertMark, insertMember, openDb } from "../src/db";
+import { deleteMark, insertChore, insertMark, insertMember, openDb, startFamily } from "../src/db";
 import type { PushEvent, Pusher } from "../src/push";
 import { createReminders } from "../src/reminders";
 import { startServer } from "../src/server";
 import { runSetup } from "../src/setup";
-import { setNowOverride } from "../src/time";
+import { now, setNowOverride } from "../src/time";
 
 const DATE = "2026-09-27";
 const directories: string[] = [];
@@ -379,5 +379,123 @@ describe("reminder tick", () => {
     });
     expect(response.status).toBe(204);
     expect(f.row("07:00")).toEqual({ reminder: "sent", late: "sent", paused: 0 });
+  });
+});
+
+describe("families in their own time zones", () => {
+  const NEW_YORK = "America/New_York";
+
+  /** Family 1 from setup (the server zone the tests pin, Asia/Ho_Chi_Minh), plus one family in New York. */
+  function twoFamilies(nyStartedAt: number) {
+    const dataDir = mkdtempSync(join(tmpdir(), "toggle-reminders-zones-"));
+    directories.push(dataDir);
+    setNowOverride(nyStartedAt);
+    runSetup(dataDir);
+    const db = openDb(dataDir);
+    databases.push(db);
+    const started = db.transaction(() => startFamily(db, {
+      code: null, familyKey: "ny-key", name: "The Parkers", timeZone: NEW_YORK,
+      member: { name: "Pat", color: "#F4C6D3", emoji: "🌸", language: "en", createdAt: nyStartedAt },
+      sample: { name: "Water plants", emoji: "🪴" },
+    })).immediate();
+    if (!started.ok) throw new Error("Could not start the New York family");
+    const nyId = started.family.id;
+    const events: PushEvent[] = [];
+    const pusher: Pusher = { send: (event) => events.push(event), sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, idle: async () => {}, close() {} };
+    const reminders = createReminders(db, pusher, () => {});
+    const tickAt = (ms: number) => {
+      setNowOverride(ms);
+      reminders.tick();
+    };
+    const chore = (familyId: number, times: string[]) => insertChore(
+      db, { familyId, name: `Chore ${times.join(" ")}`, emoji: "🐶", note: null, schedule: { kind: "daily" }, createdAt: now() }, times,
+    );
+    const alerts = (choreId: number) => events.filter((event) => event.choreId === choreId)
+      .map((event) => `${event.kind} ${event.date} ${event.slotTime}`);
+    const through = (familyId: number) =>
+      db.query<{ recordedThrough: string | null }, [number]>("SELECT recordedThrough FROM family WHERE id = ?").get(familyId)!.recordedThrough;
+    return { dataDir, db, nyId, events, pusher, tickAt, chore, alerts, through };
+  }
+
+  test("a New York 19:00 slot reminds at 19:00 New York time (23:00 UTC in summer) and nudges at 20:00", () => {
+    // 2026-09-27 10:00 EDT (UTC-4).
+    const f = twoFamilies(Date.UTC(2026, 8, 27, 14, 0));
+    const choreId = f.chore(f.nyId, ["19:00"]);
+    f.tickAt(Date.UTC(2026, 8, 27, 22, 59)); // 18:59 New York
+    expect(f.alerts(choreId)).toEqual([]);
+    f.tickAt(Date.UTC(2026, 8, 27, 23, 0)); // 19:00 New York
+    expect(f.alerts(choreId)).toEqual(["reminder 2026-09-27 19:00"]);
+    f.tickAt(Date.UTC(2026, 8, 28, 0, 0)); // 20:00 New York, already the 28th in UTC and in Asia
+    expect(f.alerts(choreId)).toEqual(["reminder 2026-09-27 19:00", "late 2026-09-27 19:00"]);
+  });
+
+  test("a New York family's day rolls over at New York midnight", () => {
+    const f = twoFamilies(Date.UTC(2026, 8, 27, 14, 0));
+    f.chore(f.nyId, ["19:00"]);
+    f.tickAt(Date.UTC(2026, 8, 28, 3, 59)); // 23:59 on the 27th in New York
+    expect(f.through(f.nyId)).toBe("2026-09-27");
+    f.tickAt(Date.UTC(2026, 8, 28, 4, 0)); // 00:00 on the 28th in New York
+    expect(f.through(f.nyId)).toBe("2026-09-28");
+    expect(f.db.query(`
+      SELECT DISTINCT slotDay.date FROM slotDay JOIN slot ON slot.id = slotDay.slotId JOIN chore ON chore.id = slot.choreId
+      WHERE chore.familyId = ? ORDER BY slotDay.date
+    `).all(f.nyId)).toEqual([{ date: "2026-09-27" }, { date: "2026-09-28" }]);
+  });
+
+  test("the late nudge is skipped after 21:00 New York time", () => {
+    const f = twoFamilies(Date.UTC(2026, 8, 27, 14, 0));
+    const choreId = f.chore(f.nyId, ["20:00", "20:30"]);
+    f.tickAt(Date.UTC(2026, 8, 28, 0, 0)); // 20:00 New York
+    f.tickAt(Date.UTC(2026, 8, 28, 0, 30)); // 20:30
+    f.tickAt(Date.UTC(2026, 8, 28, 1, 0)); // 21:00: the 20:00 nudge may still go
+    f.tickAt(Date.UTC(2026, 8, 28, 1, 30)); // 21:30: too late for the 20:30 nudge
+    expect(f.alerts(choreId)).toEqual(["reminder 2026-09-27 20:00", "reminder 2026-09-27 20:30", "late 2026-09-27 20:00"]);
+  });
+
+  test("across the end of daylight saving, a 19:00 slot still reminds at 19:00 on the wall clock", () => {
+    // 2026-10-31 10:00 EDT; clocks go back at 02:00 on 1 November.
+    const f = twoFamilies(Date.UTC(2026, 9, 31, 14, 0));
+    const choreId = f.chore(f.nyId, ["19:00"]);
+    f.tickAt(Date.UTC(2026, 9, 31, 23, 0)); // 19:00 EDT
+    expect(f.alerts(choreId)).toEqual(["reminder 2026-10-31 19:00"]);
+    f.events.length = 0;
+    f.tickAt(Date.UTC(2026, 10, 1, 23, 0)); // 18:00 EST: a fixed UTC-4 would call this 19:00
+    expect(f.alerts(choreId)).toEqual([]);
+    f.tickAt(Date.UTC(2026, 10, 2, 0, 0)); // 19:00 EST
+    expect(f.alerts(choreId)).toEqual(["reminder 2026-11-01 19:00"]);
+  });
+
+  test("two families in different zones each get their own today and alerts, once each", () => {
+    const f = twoFamilies(Date.UTC(2026, 8, 27, 14, 0));
+    const asia = f.chore(1, ["07:00"]);
+    const ny = f.chore(f.nyId, ["20:00"]);
+    f.tickAt(Date.UTC(2026, 8, 27, 23, 59)); // 06:59 on the 28th in Asia, 19:59 on the 27th in New York
+    expect(f.events.filter((event) => event.choreId === asia || event.choreId === ny)).toEqual([]);
+    // One instant: 07:00 on the 28th in Asia and 20:00 on the 27th in New York.
+    f.tickAt(Date.UTC(2026, 8, 28, 0, 0));
+    f.tickAt(Date.UTC(2026, 8, 28, 0, 0));
+    const second = openDb(f.dataDir);
+    databases.push(second);
+    createReminders(second, f.pusher, () => {}).tick();
+    expect(f.alerts(asia)).toEqual(["reminder 2026-09-28 07:00"]);
+    expect(f.alerts(ny)).toEqual(["reminder 2026-09-27 20:00"]);
+    expect(f.through(1)).toBe("2026-09-28");
+    expect(f.through(f.nyId)).toBe("2026-09-27");
+    f.tickAt(Date.UTC(2026, 8, 28, 1, 0));
+    expect(f.alerts(asia)).toEqual(["reminder 2026-09-28 07:00", "late 2026-09-28 07:00"]);
+    expect(f.alerts(ny)).toEqual(["reminder 2026-09-27 20:00", "late 2026-09-27 20:00"]);
+  });
+
+  test("a family started later gets no days from before it started, and a family ahead does not hold it back", () => {
+    const f = twoFamilies(Date.UTC(2026, 8, 27, 14, 0));
+    f.db.run("UPDATE family SET recordedThrough = '2026-09-20' WHERE id = 1");
+    const ny = f.chore(f.nyId, ["19:00"]);
+    f.tickAt(Date.UTC(2026, 8, 27, 23, 0)); // 19:00 New York, 06:00 on the 28th in Asia
+    expect(f.db.query(`
+      SELECT MIN(slotDay.date) AS first FROM slotDay JOIN slot ON slot.id = slotDay.slotId JOIN chore ON chore.id = slot.choreId
+      WHERE chore.familyId = ?
+    `).get(f.nyId)).toEqual({ first: "2026-09-27" });
+    expect(f.alerts(ny)).toEqual(["reminder 2026-09-27 19:00"]);
+    expect(f.through(1)).toBe("2026-09-28");
   });
 });

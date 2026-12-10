@@ -1,13 +1,13 @@
 import { test, expect } from './fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from './helpers/family';
-import { vnMs } from './helpers/vietnam-time';
+import { familyMs } from './helpers/family-time';
 import { createChore, dailyChoreFields } from './phase2/helpers';
 
 // Today has a floating "+" add button; its title switches to All chores; the phone's Back returns to Today.
 
 test('Today — the floating "+" adds a chore, and the title shows every chore', async ({ isolatedServer, page }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-20', 8, 0));
+  await setNow(familyMs('2026-09-20', 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   expect((await createChore(page, url, dailyChoreFields({ name: 'Feed fish' }))).status).toBe(201);

@@ -252,6 +252,8 @@ describe("today and server boundaries", () => {
       me: { memberId: member.id, language: "vi", alertsOn: false, role: "manager", canInviteFamily: true },
       familyName: "Smiths",
       familyKey,
+      // setup takes the server zone, which the tests pin.
+      timeZone: "Asia/Ho_Chi_Minh",
       ownerMemberId: member.id,
       members: [{ id: member.id, name: "An", color: "#F4C6D3", emoji: "🌸", role: "manager", removed: false, alertsOff: true }],
       chores: [],

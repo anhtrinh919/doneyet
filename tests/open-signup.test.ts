@@ -266,3 +266,38 @@ test("/start serves the app page to a visitor", async () => {
   expect((await f.send("HEAD", "/start")).status).toBe(200);
   expect((await f.send("POST", "/start", {})).status).toBe(405);
 });
+
+test("a family started with the phone's zone keeps it, and its today follows that zone", async () => {
+  const f = await fixture();
+  const response = await f.signUp({ timeZone: "America/New_York" });
+  expect(response.status).toBe(201);
+  expect(f.sql("SELECT name, timeZone FROM family ORDER BY id")).toEqual([
+    { name: "Smiths", timeZone: "Asia/Ho_Chi_Minh" },
+    { name: "The Lans", timeZone: "America/New_York" },
+  ]);
+  // T0 is 09:00 on 1 November in Asia, still 22:00 on 31 October in New York.
+  const today = await (await f.send("GET", "/api/today", undefined, { Cookie: f.cookieOf(response) })).json();
+  expect(today.timeZone).toBe("America/New_York");
+  expect(today.date).toBe("2026-10-31");
+  const history = await (await f.send("GET", "/api/history", undefined, { Cookie: f.cookieOf(response) })).json();
+  expect([history.today, history.startDate]).toEqual(["2026-10-31", "2026-10-31"]);
+});
+
+test("a missing or unknown zone falls back to the server's own zone", async () => {
+  const before = process.env.TZ;
+  try {
+    process.env.TZ = "Europe/Berlin";
+    const f = await fixture();
+    expect((await f.signUp({ familyName: "Unknown", timeZone: "Mars/Olympus" })).status).toBe(201);
+    expect((await f.signUp({ familyName: "Missing" }, { "x-real-ip": "203.0.113.9" })).status).toBe(201);
+    expect((await f.signUp({ familyName: "Number", timeZone: 7 }, { "x-real-ip": "203.0.113.10" })).status).toBe(201);
+    expect(f.sql("SELECT name, timeZone FROM family WHERE id > 1 ORDER BY id")).toEqual([
+      { name: "Unknown", timeZone: "Europe/Berlin" },
+      { name: "Missing", timeZone: "Europe/Berlin" },
+      { name: "Number", timeZone: "Europe/Berlin" },
+    ]);
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});

@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { addDaysISO, vnMs } from '../helpers/vietnam-time';
+import { addDaysISO, familyMs } from '../helpers/family-time';
 import { createChore, dailyChoreFields } from '../phase2/helpers';
-import { dateLineEn, historyButton, historyRow, vnToday } from './helpers';
+import { dateLineEn, historyButton, historyRow, familyToday } from './helpers';
 
 // User story: "As a family member, I can filter History to one chore, so
 // that I can check that chore quickly."
@@ -14,8 +14,8 @@ async function setupFilterFamily(
   familyKey: string,
   setNow: (ms: number) => Promise<void>,
 ): Promise<{ day0: string; dailyName: string; everyOtherName: string }> {
-  const day0 = vnToday(); // clock set before the first join
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday(); // clock set before the first join
+  await setNow(familyMs(day0, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -30,7 +30,7 @@ async function setupFilterFamily(
 
   // day0 (due both), day0+1 (daily only — the other isn't due), day0+2 (due
   // both) are now past days once "today" jumps to day0+3.
-  await setNow(vnMs(addDaysISO(day0, 3), 6, 0));
+  await setNow(familyMs(addDaysISO(day0, 3), 6, 0));
 
   await page.reload();
   await historyButton(page).click();

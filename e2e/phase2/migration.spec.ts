@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { joinAsNewMember, uniqueName, dismissInstallGuideIfShown, DOG, slotRow } from '../helpers/family';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import {
   freshDataDir,
   removeDataDir,
@@ -35,14 +35,14 @@ test('migration — given the dog\'s past feeds exist, when phase 2 starts, they
     const papa = { id: 1, name: uniqueName('Papa') };
     const mom = { id: 2, name: uniqueName('Mom') };
     buildPhaseOneFile(dataDir, familyKey, [papa, mom], [
-      { date: day, slot: 'morning', memberId: papa.id, markedAt: vnMs(day, 7, 0) },
-      { date: day, slot: 'evening', memberId: mom.id, markedAt: vnMs(day, 19, 0) },
+      { date: day, slot: 'morning', memberId: papa.id, markedAt: familyMs(day, 7, 0) },
+      { date: day, slot: 'evening', memberId: mom.id, markedAt: familyMs(day, 19, 0) },
     ]);
 
     // "Phase 2 starts": the real server opens this real phase-1 file for
     // the first time, running the contract's migration inside `openDb`.
     server = await startServerOnDir(dataDir);
-    await setTestNow(server.url, vnMs(day, 20, 0)); // same Vietnam date, so today's marks still apply
+    await setTestNow(server.url, familyMs(day, 20, 0)); // same Vietnam date, so today's marks still apply
 
     await joinAsNewMember(page, server.url, familyKey, uniqueName('Checker'));
     await dismissInstallGuideIfShown(page);

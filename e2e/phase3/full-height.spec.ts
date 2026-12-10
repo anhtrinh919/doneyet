@@ -1,8 +1,8 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { addDaysISO, vnMs } from '../helpers/vietnam-time';
+import { addDaysISO, familyMs } from '../helpers/family-time';
 import { createChore, dailyChoreFields } from '../phase2/helpers';
-import { historyButton, vnToday } from './helpers';
+import { historyButton, familyToday } from './helpers';
 
 // User story (backlog B-2): "As a family member, I see DoneYet fill my
 // iPhone screen exactly, so that it feels like a real app."
@@ -26,14 +26,14 @@ test('family member — given a screen\'s content is longer than the phone (Hist
   isolatedServer, page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day0 = vnToday(); // clock set before the first join
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday(); // clock set before the first join
+  await setNow(familyMs(day0, 6, 0));
   await page.setViewportSize({ width: 390, height: 844 });
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
   await createChore(page, url, dailyChoreFields({ name: uniqueName('LongHistoryChore'), slots: [{ time: '08:00' }] }));
-  await setNow(vnMs(addDaysISO(day0, 20), 6, 0)); // GIVEN: 20 past days of history
+  await setNow(familyMs(addDaysISO(day0, 20), 6, 0)); // GIVEN: 20 past days of history
 
   await page.reload();
   await historyButton(page).click();

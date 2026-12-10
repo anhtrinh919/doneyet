@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { dismissInstallGuideIfShown, joinAsNewMember, slotRow, slotSwitch, uniqueName } from './helpers/family';
-import { vnMs } from './helpers/vietnam-time';
+import { familyMs } from './helpers/family-time';
 import { createChore, dailyChoreFields } from './phase2/helpers';
 
 // User story: "As a family member, I can tap a chore on Today or All chores to
@@ -8,7 +8,7 @@ import { createChore, dailyChoreFields } from './phase2/helpers';
 
 test('tap to edit — the chore name and the card open the editor; a time row marks; the bell mutes', async ({ isolatedServer, page }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-20', 8, 0));
+  await setNow(familyMs('2026-09-20', 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   expect((await createChore(page, url, dailyChoreFields({ name: 'Feed fish', note: 'Two pinches' }))).status).toBe(201);
@@ -61,7 +61,7 @@ test('tap to edit — a member tapping a chore someone else added sees why it do
 
 test('tap to edit — from All chores, Back returns to All chores, by link and by phone Back', async ({ isolatedServer, page }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-20', 8, 0));
+  await setNow(familyMs('2026-09-20', 8, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
   expect((await createChore(page, url, dailyChoreFields({ name: 'Pay rent', schedule: { kind: 'monthly', monthDays: [1] } }))).status).toBe(201);

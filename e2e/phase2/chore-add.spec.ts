@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { vnMs, vnDate } from '../helpers/vietnam-time';
+import { familyMs, familyDate } from '../helpers/family-time';
 import { createChore, dailyChoreFields, getToday } from './helpers';
 
 // User story: "As a manager, I can add a repeating chore, so that the
@@ -65,7 +65,7 @@ test('manager — given every day, chosen weekdays, every N days, or monthly on 
   await dismissInstallGuideIfShown(page);
 
   const day = '2026-09-28'; // a Monday
-  await setNow(vnMs(day, 8, 0));
+  await setNow(familyMs(day, 8, 0));
 
   const daily = await createChore(page, url, dailyChoreFields({ name: uniqueName('Daily') }));
   expect(daily.status).toBe(201); // GIVEN: saved
@@ -103,7 +103,7 @@ test('manager — given I pick every N days, saving the chore starts the count o
   await dismissInstallGuideIfShown(page);
 
   const day = '2026-11-02';
-  const saveMs = vnMs(day, 10, 0);
+  const saveMs = familyMs(day, 10, 0);
   await setNow(saveMs);
 
   const created = await createChore(
@@ -113,5 +113,5 @@ test('manager — given I pick every N days, saving the chore starts the count o
   );
   expect(created.status).toBe(201); // GIVEN: saved
 
-  expect(created.json.chore?.schedule?.anchorDate).toBe(vnDate(saveMs));
+  expect(created.json.chore?.schedule?.anchorDate).toBe(familyDate(saveMs));
 });

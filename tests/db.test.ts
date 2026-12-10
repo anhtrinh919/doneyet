@@ -43,7 +43,7 @@ function addMember(
   language: "en" | "vi" = "en",
 ) {
   // A member belongs to a family, so the first one brings the family row.
-  createFamily(db, { familyKey: "family-key", vapidPublicKey: "p", vapidPrivateKey: "q", createdAt: 1, name: "Smiths" });
+  createFamily(db, { familyKey: "family-key", vapidPublicKey: "p", vapidPrivateKey: "q", createdAt: 1, name: "Smiths", timeZone: "Asia/Ho_Chi_Minh" });
   const result = insertMember(db, {
     familyId: 1,
     name,
@@ -84,6 +84,7 @@ describe("database", () => {
       vapidPrivateKey: "private-key",
       createdAt: 1234,
       name: "Smiths",
+      timeZone: "America/New_York",
     });
 
     expect(getFamily(db, 1)).toEqual({
@@ -95,6 +96,7 @@ describe("database", () => {
       createdAt: 1234,
       recordedThrough: null,
       name: "Smiths",
+      timeZone: "America/New_York",
     });
   });
 
@@ -177,10 +179,11 @@ describe("database", () => {
     setDevicePush(db, secondPhone.id, { endpoint: "https://push.example/shared", p256dh: "p3", auth: "a3" });
     const choreId = insertChore(db, { familyId: 1, name: "Cho chó ăn", emoji: "🐕", note: null, schedule: { kind: "daily" }, createdAt: 1 }, ["07:00"]);
 
-    expect(getDeviceByKey(db, "first-phone")).toEqual({ ...firstPhone, familyId: 1, pushEndpoint: null, pushP256dh: null, pushAuth: null });
+    expect(getDeviceByKey(db, "first-phone")).toEqual({ ...firstPhone, familyId: 1, timeZone: "Asia/Ho_Chi_Minh", pushEndpoint: null, pushP256dh: null, pushAuth: null });
     expect(getDeviceByKey(db, "second-phone")).toEqual({
       ...secondPhone,
       familyId: 1,
+      timeZone: "Asia/Ho_Chi_Minh",
       pushEndpoint: "https://push.example/shared",
       pushP256dh: "p3",
       pushAuth: "a3",
@@ -194,6 +197,7 @@ describe("database", () => {
         language: "vi",
         vapidPublicKey: "p",
         vapidPrivateKey: "q",
+        timeZone: "Asia/Ho_Chi_Minh",
       },
     ]);
 
@@ -212,6 +216,7 @@ describe("database", () => {
     expect(getDeviceByKey(db, device.deviceKey)).toEqual({
       ...device,
       familyId: 1,
+      timeZone: "Asia/Ho_Chi_Minh",
       pushEndpoint: subscription.endpoint,
       pushP256dh: subscription.p256dh,
       pushAuth: subscription.auth,
@@ -230,6 +235,7 @@ describe("database", () => {
     expect(getDeviceByKey(db, device.deviceKey)).toEqual({
       ...device,
       familyId: 1,
+      timeZone: "Asia/Ho_Chi_Minh",
       pushEndpoint: current.endpoint,
       pushP256dh: current.p256dh,
       pushAuth: current.auth,

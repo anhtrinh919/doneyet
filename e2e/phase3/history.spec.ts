@@ -1,8 +1,8 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from '../helpers/family';
-import { addDaysISO, vnMs } from '../helpers/vietnam-time';
+import { addDaysISO, familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, deleteChore, getToday, patchChore, removeMember } from '../phase2/helpers';
-import { dateLineEn, historyButton, historyRow, vnToday } from './helpers';
+import { dateLineEn, historyButton, historyRow, familyToday } from './helpers';
 
 // User story: "As a family member, I can read the history of past days, so
 // that I can settle 'did anyone feed him yesterday?'"
@@ -11,15 +11,15 @@ test('family member — given I tap the clock button beside the gear on Today, w
   isolatedServer, page,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day0 = vnToday(); // GIVEN: the family's start date — clock set before the first join
-  await setNow(vnMs(day0, 6, 0));
+  const day0 = familyToday(); // GIVEN: the family's start date — clock set before the first join
+  await setNow(familyMs(day0, 6, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
   await createChore(page, url, dailyChoreFields({ name: uniqueName('HistoryChore'), slots: [{ time: '08:00' }] }));
 
   const jumpTo = addDaysISO(day0, 10);
-  await setNow(vnMs(jumpTo, 7, 0)); // 10 days pass, nobody marks anything — 10 past days of history
+  await setNow(familyMs(jumpTo, 7, 0)); // 10 days pass, nobody marks anything — 10 past days of history
 
   await page.reload();
   await historyButton(page).click(); // WHEN: I tap the clock button
@@ -47,9 +47,9 @@ test('family member — past slots show who did them and when, nobody did it, or
   isolatedServer, browser,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day1 = addDaysISO(vnToday(), 1);
+  const day1 = addDaysISO(familyToday(), 1);
   const day2 = addDaysISO(day1, 1);
-  await setNow(vnMs(day1, 6, 0));
+  await setNow(familyMs(day1, 6, 0));
 
   const contextMarker = await browser.newContext();
   const pageMarker = await contextMarker.newPage();
@@ -69,15 +69,15 @@ test('family member — past slots show who did them and when, nobody did it, or
   const pausedResult = await patchChore(pageMarker, url, pausedCreated.json.chore.id, { paused: true, pausedUntil: null });
   expect(pausedResult.status).toBe(200);
 
-  await setNow(vnMs(day1, 7, 5));
+  await setNow(familyMs(day1, 7, 5));
   const doneMark = await apiCall(pageMarker, 'PUT', `${url}/api/marks/${day1}/${doneCreated.json.chore.slots[0].id}`);
   expect(doneMark.status).toBe(201); // GIVEN: done on time
 
-  await setNow(vnMs(day1, 9, 10)); // past 8:00's late time (9:00)
+  await setNow(familyMs(day1, 9, 10)); // past 8:00's late time (9:00)
   const lateMark = await apiCall(pageMarker, 'PUT', `${url}/api/marks/${day1}/${lateCreated.json.chore.slots[0].id}`);
   expect(lateMark.status).toBe(201); // GIVEN: done late
 
-  await setNow(vnMs(day2, 6, 0)); // GIVEN: day1 is now a past day
+  await setNow(familyMs(day2, 6, 0)); // GIVEN: day1 is now a past day
 
   const contextChecker = await browser.newContext();
   const pageChecker = await contextChecker.newPage();
@@ -109,9 +109,9 @@ test('family member — given a chore was deleted or a member was removed, when 
   isolatedServer, browser,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day1 = addDaysISO(vnToday(), 1);
+  const day1 = addDaysISO(familyToday(), 1);
   const day2 = addDaysISO(day1, 1);
-  await setNow(vnMs(day1, 7, 0));
+  await setNow(familyMs(day1, 7, 0));
 
   const contextPapa = await browser.newContext();
   const pagePapa = await contextPapa.newPage();
@@ -138,7 +138,7 @@ test('family member — given a chore was deleted or a member was removed, when 
   const removed = await removeMember(pagePapa, url, memberId);
   expect(removed.status).toBe(204); // GIVEN: the member was removed
 
-  await setNow(vnMs(day2, 6, 0));
+  await setNow(familyMs(day2, 6, 0));
 
   const contextChecker = await browser.newContext();
   const pageChecker = await contextChecker.newPage();

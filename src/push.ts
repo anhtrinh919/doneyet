@@ -69,11 +69,12 @@ function bodyFor(
   language: Language,
   markerName: string,
   event: PushEvent,
+  timeZone: string,
 ): string {
   const vars = { emoji: event.choreEmoji, name: markerName, chore: event.choreName, slot: slotLabel(language, event.slotTime) };
   switch (event.kind) {
     case "done":
-      return t(language, "alert.done", { ...vars, time: hm(event.markedAt) });
+      return t(language, "alert.done", { ...vars, time: hm(event.markedAt, timeZone) });
     case "undone":
       return t(language, "alert.undone", vars);
     case "reminder":
@@ -293,7 +294,7 @@ export function createPusher(opts: {
         for (const target of pushTargets(opts.db, markerId, event.choreId)) {
           const payload = JSON.stringify({
             title: "DoneYet",
-            body: bodyFor(target.language, marker?.name ?? "", event),
+            body: bodyFor(target.language, marker?.name ?? "", event, target.timeZone),
             tag: topic,
           });
           const delivery: Delivery = {

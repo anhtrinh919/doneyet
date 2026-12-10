@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown, slotSwitch, slotRow } from '../helpers/family';
-import { vnMs, vnTime } from '../helpers/vietnam-time';
+import { familyMs, familyTime } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields, getToday } from './helpers';
 
 // User story: "As a family member, I can mark any slot of any chore done,
@@ -12,7 +12,7 @@ test('family member — given a slot is not done, tapping it any time that day s
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
   const day = '2026-06-10';
-  const tapMs = vnMs(day, 14, 30); // well outside the slot's own 8:00 time
+  const tapMs = familyMs(day, 14, 30); // well outside the slot's own 8:00 time
   await setNow(tapMs);
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
@@ -26,7 +26,7 @@ test('family member — given a slot is not done, tapping it any time that day s
   await card.getByRole('switch').click({ timeout: 5000 });
 
   await expect(card.getByText('Done by you')).toBeVisible({ timeout: 5000 });
-  await expect(card.getByText(vnTime(tapMs))).toBeVisible({ timeout: 5000 });
+  await expect(card.getByText(familyTime(tapMs))).toBeVisible({ timeout: 5000 });
 });
 
 test('family member — given I just marked a slot, an older refresh landing late never flashes it back to not done (B-1)', async ({

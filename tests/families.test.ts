@@ -297,6 +297,13 @@ describe("new-family invites", () => {
     expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/u);
   });
 
+  test("a family started from an invite keeps the phone's zone", async () => {
+    const f = await fixture();
+    const started = await f.identity(await f.start(await f.invite(f.papa), { familyName: "Nhà Sydney", name: "Hà", timeZone: "Australia/Sydney" }));
+    expect((await f.today(started)).timeZone).toBe("Australia/Sydney");
+    expect(f.sql("SELECT timeZone FROM family WHERE name = 'Nhà Sydney'")).toEqual([{ timeZone: "Australia/Sydney" }]);
+  });
+
   test("an unknown code is invalid; a used one says so", async () => {
     const f = await fixture();
     await error(await f.send("GET", "/api/invites/nope"), 404, "LINK_INVALID");

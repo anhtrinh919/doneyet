@@ -8,7 +8,7 @@ import type {
   MemberJson,
 } from "../../src/shared/constants";
 import { dateLine, hm, shortDate, slotLabel, t, type Lang } from "../../src/shared/i18n";
-import { addDays, vnDate } from "../../src/time";
+import { addDays, localDate } from "../../src/time";
 import { api } from "../api";
 import { skipLine, type TodayData } from "./Today";
 import { Hero } from "./Hero";
@@ -27,16 +27,16 @@ export type OutcomeView =
   | { kind: "notDone" };
 
 /** The outcome a row shows: who (or "You") and when. */
-export function outcomeView(lang: Lang, outcome: HistoryOutcomeJson, members: MemberJson[], meId: number, date?: string): OutcomeView {
+export function outcomeView(lang: Lang, outcome: HistoryOutcomeJson, members: MemberJson[], meId: number, timeZone: string, date?: string): OutcomeView {
   if (outcome.kind === "skipped") return { kind: "skipped", label: skipLine(lang, outcome.memberId, meId, members) };
   if (outcome.kind !== "done") return outcome;
   const name = outcome.memberId === meId
     ? t(lang, "settings.you")
     : members.find((member) => member.id === outcome.memberId)?.name ?? "";
-  const markedDate = vnDate(outcome.markedAt);
+  const markedDate = localDate(outcome.markedAt, timeZone);
   const time = date !== undefined && markedDate !== date
-    ? `${hm(outcome.markedAt)}, ${shortDate(lang, markedDate)}`
-    : hm(outcome.markedAt);
+    ? `${hm(outcome.markedAt, timeZone)}, ${shortDate(lang, markedDate)}`
+    : hm(outcome.markedAt, timeZone);
   return { kind: "done", memberId: outcome.memberId, name, time };
 }
 
@@ -195,6 +195,7 @@ export function History({ data, onBack, onNoAccess }: Props) {
           filtered={filtered}
           choreById={choreById}
           members={data.members}
+          timeZone={data.timeZone}
           meId={meId}
         />
       ))}
@@ -239,9 +240,9 @@ function FilterChips({ lang, chips, selected, onSelect }: {
   );
 }
 
-function DayCard({ lang, day, today, filtered, choreById, members, meId }: {
+function DayCard({ lang, day, today, filtered, choreById, members, meId, timeZone }: {
   lang: Lang; day: HistoryDayJson; today: string; filtered: boolean;
-  choreById: Map<number, HistoryChoreJson>; members: MemberJson[]; meId: number;
+  choreById: Map<number, HistoryChoreJson>; members: MemberJson[]; meId: number; timeZone: string;
 }) {
   return (
     <section class="history-day">
@@ -250,17 +251,17 @@ function DayCard({ lang, day, today, filtered, choreById, members, meId }: {
         {showNothingDue(day.lines.length, filtered)
           ? <p class="history-quiet">{t(lang, "history.nothingDue")}</p>
           : day.lines.map((line) => (
-            <HistoryRow key={line.slotId} lang={lang} date={day.date} chore={choreById.get(line.choreId)} time={line.time} outcome={line.outcome} members={members} meId={meId} />
+            <HistoryRow key={line.slotId} lang={lang} date={day.date} chore={choreById.get(line.choreId)} time={line.time} outcome={line.outcome} members={members} meId={meId} timeZone={timeZone} />
           ))}
       </div>
     </section>
   );
 }
 
-function HistoryRow({ lang, date, chore, time, outcome, members, meId }: {
-  lang: Lang; date: string; chore: HistoryChoreJson | undefined; time: string | null; outcome: HistoryOutcomeJson; members: MemberJson[]; meId: number;
+function HistoryRow({ lang, date, chore, time, outcome, members, meId, timeZone }: {
+  lang: Lang; date: string; chore: HistoryChoreJson | undefined; time: string | null; outcome: HistoryOutcomeJson; members: MemberJson[]; meId: number; timeZone: string;
 }) {
-  const view = outcomeView(lang, outcome, members, meId, date);
+  const view = outcomeView(lang, outcome, members, meId, timeZone, date);
   const marker = view.kind === "done" ? members.find((member) => member.id === view.memberId) : undefined;
   return (
     <div class={`history-row${view.kind === "done" ? " done" : ""}${view.kind === "paused" || view.kind === "skipped" ? " paused" : ""}`}>

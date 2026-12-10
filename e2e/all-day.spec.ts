@@ -1,12 +1,12 @@
 import { test, expect } from './fixtures';
 import { uniqueName, joinAsNewMember, dismissInstallGuideIfShown } from './helpers/family';
-import { vnMs } from './helpers/vietnam-time';
+import { familyMs } from './helpers/family-time';
 
 // A chore that is not every day can drop its time and become "All day".
 
 test('editor — removing the last time of a weekly chore makes it all day; every day still needs a time', async ({ isolatedServer, page }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-27', 9, 0)); // a Sunday
+  await setNow(familyMs('2026-09-27', 9, 0)); // a Sunday
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 
@@ -44,7 +44,7 @@ test('editor — removing the last time of a weekly chore makes it all day; ever
 
 test('editor — tapping the unit word picks days, weeks, or months', async ({ isolatedServer, page }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  await setNow(vnMs('2026-09-27', 9, 0));
+  await setNow(familyMs('2026-09-27', 9, 0));
   await joinAsNewMember(page, url, familyKey, uniqueName('Papa'));
   await dismissInstallGuideIfShown(page);
 

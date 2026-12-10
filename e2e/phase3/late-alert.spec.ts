@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures';
 import { uniqueName, joinAsNewMember } from '../helpers/family';
 import { registerPushSubscription, stubPushManagerSubscribe } from '../helpers/push-inbox';
-import { vnMs } from '../helpers/vietnam-time';
+import { familyMs } from '../helpers/family-time';
 import { apiCall, createChore, dailyChoreFields } from '../phase2/helpers';
-import { addDays, lateText, vnToday } from './helpers';
+import { addDays, lateText, familyToday } from './helpers';
 
 // User story: "As a family member, I get one late alert when a chore is
 // still not done an hour after its time, so that it still gets done."
@@ -12,9 +12,9 @@ test('family member — given the 7:00 slot is still not done, when it turns 8:0
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
+  const day = addDays(familyToday(), 1);
   const emoji = '🧺';
-  await setNow(vnMs(day, 6, 30));
+  await setNow(familyMs(day, 6, 30));
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -31,13 +31,13 @@ test('family member — given the 7:00 slot is still not done, when it turns 8:0
   await joinAsNewMember(pageListener, url, familyKey, listenerName);
   await registerPushSubscription(pageListener, pushInbox, listenerName);
 
-  await setNow(vnMs(day, 8, 0)); // WHEN: it turns 8:00
+  await setNow(familyMs(day, 8, 0)); // WHEN: it turns 8:00
 
   const late = await pushInbox.waitForMessage((m) => m.payload.body.includes(choreName));
   expect(late.payload.body).toBe(lateText('en', emoji, choreName, '7:00')); // THEN: the late alert
 
-  await setNow(vnMs(day, 8, 5)); // a second tick, same day
-  await setNow(vnMs(day, 9, 0)); // a third tick, same day
+  await setNow(familyMs(day, 8, 5)); // a second tick, same day
+  await setNow(familyMs(day, 9, 0)); // a third tick, same day
   await pushInbox.assertNoMessage(
     (m) => m.payload.body.includes(choreName) && m.receivedAt > late.receivedAt,
     1000,
@@ -48,8 +48,8 @@ test('family member — given the slot was marked and then undone before 8:00, w
   isolatedServer, browser, pushInbox,
 }) => {
   const { url, familyKey, setNow } = isolatedServer;
-  const day = addDays(vnToday(), 1);
-  await setNow(vnMs(day, 7, 10));
+  const day = addDays(familyToday(), 1);
+  await setNow(familyMs(day, 7, 10));
 
   const contextSetup = await browser.newContext();
   const setupPage = await contextSetup.newPage();
@@ -71,7 +71,7 @@ test('family member — given the slot was marked and then undone before 8:00, w
   await joinAsNewMember(pageListener, url, familyKey, listenerName);
   await registerPushSubscription(pageListener, pushInbox, listenerName);
 
-  await setNow(vnMs(day, 8, 0)); // WHEN: it turns 8:00
+  await setNow(familyMs(day, 8, 0)); // WHEN: it turns 8:00
 
   const late = await pushInbox.waitForMessage((m) => m.payload.body.includes(choreName));
   expect(late.payload.body.startsWith('⚠️')).toBe(true); // THEN: the late alert still goes out

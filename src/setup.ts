@@ -3,7 +3,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { createFamily, DEFAULT_FAMILY_NAME, dbPath, getFamily, openDb } from "./db";
 import { cleanName } from "./names";
 import { familyLink } from "./shared/constants";
-import { now } from "./time";
+import { now, serverTimeZone } from "./time";
 
 function createKeys(): {
   familyKey: string;
@@ -47,7 +47,8 @@ export function runSetup(dataDir: string, familyName = ""): { link: string; crea
     }
 
     const keys = createKeys();
-    createFamily(db, { ...keys, createdAt: now(), name });
+    // shortcut: zone fixed at start, add a settings choice if families move.
+    createFamily(db, { ...keys, createdAt: now(), name, timeZone: serverTimeZone() });
     const inserted = db.query<{ changes: number }, []>(
       "SELECT changes() AS changes",
     ).get()!.changes === 1;

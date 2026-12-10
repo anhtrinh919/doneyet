@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { startLink } from "../../src/shared/constants";
 import { hm, shortDate, t, type Lang } from "../../src/shared/i18n";
-import { vnDate } from "../../src/time";
+import { localDate } from "../../src/time";
 import { api, type ApiResult } from "../api";
 import { showToast } from "../toast";
 import { share } from "./Family";
@@ -86,7 +86,7 @@ export function Developer({ data, onBack, onNoAccess }: Props) {
         </div>
       )}
 
-      <InviteRequests lang={lang} requests={requests} setRequests={setRequests} onSent={load} onFailure={afterFailure} />
+      <InviteRequests lang={lang} timeZone={data.timeZone} requests={requests} setRequests={setRequests} onSent={load} onFailure={afterFailure} />
 
       <div class="settings-section">
         <span class="field-label">{t(lang, "family.newFamilySection")}</span>
@@ -120,8 +120,9 @@ export function Developer({ data, onBack, onNoAccess }: Props) {
 }
 
 /** Strangers who asked for an invite on the landing page. */
-function InviteRequests({ lang, requests, setRequests, onSent, onFailure }: {
+function InviteRequests({ lang, timeZone, requests, setRequests, onSent, onFailure }: {
   lang: Lang;
+  timeZone: string;
   requests: InviteRequest[];
   setRequests: (update: (list: InviteRequest[]) => InviteRequest[]) => void;
   onSent: () => Promise<void>;
@@ -174,7 +175,7 @@ function InviteRequests({ lang, requests, setRequests, onSent, onFailure }: {
         <span class="row-text">
           <span class="row-title">{request.name}</span>
           <a class="row-line request-email" href={`mailto:${encodeURIComponent(request.email)}`}>{request.email}</a>
-          <span class="row-line">{shortDate(lang, vnDate(request.createdAt))} {hm(request.createdAt)}</span>
+          <span class="row-line">{shortDate(lang, localDate(request.createdAt, timeZone))} {hm(request.createdAt, timeZone)}</span>
         </span>
         <span class="request-actions">
           <button type="button" class="small-button primary" disabled={sending !== null} onClick={() => void send(request)}>{t(lang, "family.requestSend")}</button>

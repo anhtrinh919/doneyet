@@ -25,7 +25,8 @@ export function Start({ lang, code, onJoined, onClosed }: Props) {
       ? t(lang, "error.familyNameEmpty")
       : [...trimmed].length > 40 ? t(lang, "error.familyNameTooLong") : null;
     setFamilyNameError(error);
-    return error === null ? { familyName } : null;
+    // shortcut: zone fixed at start, add a settings choice if families move.
+    return error === null ? { familyName, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : null;
   }
 
   function otherError(code: string): boolean {

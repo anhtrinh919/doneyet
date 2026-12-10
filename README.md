@@ -18,7 +18,7 @@ A phone app a family shares to track repeating home chores. One tap marks a chor
 - History shows who did each chore, and when, on every past day.
 - Private chores, skipped turns, and per-chore mute.
 - Managers add, promote and remove members, and reset the family link.
-- Days start at 00:00 Vietnam time (UTC+7), for every family.
+- Each family runs on its own time zone, taken from the phone that started it: its days start at 00:00 there, and reminders follow its clock.
 
 ## Self-host with Docker
 
@@ -61,12 +61,13 @@ Sign-in uses a `Secure` cookie, and alerts need a secure page. Browsers count `h
 | `TOGGLE_VISITOR_HEADER` | Behind a proxy, the header that holds the visitor's address, like `cf-connecting-ip` for Cloudflare. It counts the 5-an-hour limit. Unset, the connection's own address counts. | none |
 | `RESEND_API_KEY` | A [Resend](https://resend.com) key. Emails new-family links to people who ask for an invite. | none |
 | `MAIL_FROM` | The sender of those emails. | `DoneYet <hello@mail.doneyet.me>` |
+| `TZ` | The server's time zone, like `America/New_York`. The family made by setup uses it, and so does a family whose phone sends no zone. Backups run at 03:00 in it. | the host's zone (Docker: UTC) |
 
 Docker reads these from `.env`. With Bun, set them in your shell.
 
 ## Backups
 
-The server saves a copy of the database at 03:00 Vietnam time, and at startup when today's copy is missing. Copies are `<data dir>/backups/toggle-YYYY-MM-DD.sqlite`. They are never deleted automatically. Before each database upgrade it also saves `toggle-pre-v<N>-<time>.sqlite`. Copy that folder somewhere else, because a backup beside the data does not survive losing the disk.
+The server saves a copy of the database at 03:00 in its own time zone (`TZ`), and at startup when today's copy is missing. Copies are `<data dir>/backups/toggle-YYYY-MM-DD.sqlite`. They are never deleted automatically. Before each database upgrade it also saves `toggle-pre-v<N>-<time>.sqlite`. Copy that folder somewhere else, because a backup beside the data does not survive losing the disk.
 
 To restore, stop the server, delete `toggle.sqlite`, `toggle.sqlite-wal` and `toggle.sqlite-shm` from the data folder, copy a backup in as `toggle.sqlite`, and start the server.
 

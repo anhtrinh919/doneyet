@@ -11,7 +11,8 @@ import { setNowOverride } from "../src/time";
 
 const outDir = new URL("../web/landing/", import.meta.url).pathname;
 const dataDir = mkdtempSync(join(tmpdir(), "doneyet-landing-"));
-const at = (date: string, time: string) => Date.parse(`${date}T${time}:00+07:00`);
+process.env.TZ = "UTC"; // the sample family takes the server zone; `at` writes wall-clock times in the same zone
+const at = (date: string, time: string) => Date.parse(`${date}T${time}:00Z`);
 
 setNowOverride(at("2026-10-18", "06:00"));
 const familyKey = new URL(runSetup(dataDir).link).pathname.split("/").at(-1)!;
