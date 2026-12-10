@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>DoneYet: never forget a chore, never feed the dog twice</title>
+    <meta name="description" content="A shared chore list for the family's phones. It reminds you on time, and one tap tells everyone it's done. Free, open source, no app store.">
+    <link rel="icon" href="/icons/doneyet.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icons/doneyet-apple-touch.png">
+    <meta name="theme-color" content="#F7F3EC">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://doneyet.me/">
+    <meta property="og:title" content="DoneYet: never forget a chore, never feed the dog twice">
+    <meta property="og:description" content="A shared chore list for the family's phones. It reminds you on time, and one tap tells everyone it's done.">
+    <meta property="og:image" content="https://doneyet.me/landing/share.png">
+    <meta property="og:image:alt" content="DoneYet: Never forget a chore. Never feed the dog twice. A chore card with a 19:00 reminder on top.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="preload" href="/fonts/be-vietnam-pro-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/landing/landing.css">
+    <script src="/landing/landing.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <span class="brand"><img src="/icons/doneyet.svg" alt="" width="48" height="48">DoneYet</span>
+      <p class="family-link">Already in a family? <a href="/app">Open DoneYet</a></p>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <h1><span>Never forget a chore.</span> <span>Never feed the dog twice.</span></h1>
+          <p class="lede">DoneYet is a shared chore list for the family's phones. It reminds you on time. One tap tells everyone it's done.</p>
+          <div class="hero-actions">
+            <!--signup-open-->
+            <a class="button" href="/start">Start your family</a>
+            <p class="fine">Free. Open source. No app store.</p>
+            <!--/signup-open-->
+            <!--signup-closed-->
+            <a class="button" href="#ask">Ask for an invite</a>
+            <p class="fine">Free. Invite-only. No app store.</p>
+            <!--/signup-closed-->
+          </div>
+        </div>
+        <div class="hero-shot" aria-label="A chore card, with the reminder it sends at 19:00">
+          <img class="card-shot" src="/landing/today.png" width="342" height="235"
+            alt="Feed the dog card: 7:00 done by Dad at 7:04, 19:00 not done yet.">
+          <div class="alert">
+            <img src="/icons/doneyet-192.png" alt="" width="38" height="38">
+            <div>
+              <p class="alert-head"><b>DoneYet</b><span>19:00</span></p>
+              <p>⏰ Time for 🐕 Feed the dog (19:00)</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="point">
+        <div class="point-text">
+          <h2>A reminder, then a nudge</h2>
+          <p>DoneYet reminds you at the chore's time. Still not done an hour later? It nudges the family again. No nudges after 21:00.</p>
+        </div>
+        <ol class="timeline" aria-label="One evening of alerts">
+          <li>
+            <time>19:00</time><span class="dot" aria-hidden="true"></span>
+            <span class="note"><img src="/icons/doneyet-192.png" alt="" width="32" height="32">⏰ Time for 🐕 Feed the dog (19:00)</span>
+          </li>
+          <li>
+            <time>20:00</time><span class="dot" aria-hidden="true"></span>
+            <span class="note"><img src="/icons/doneyet-192.png" alt="" width="32" height="32">⚠️ Still not done: 🐕 Feed the dog (19:00)</span>
+          </li>
+          <li class="quiet">
+            <time>21:00</time><span class="dot" aria-hidden="true"></span>
+            <span class="note">
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              No more nudges tonight.
+            </span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="point flip">
+        <div class="point-text">
+          <h2>The first tap wins</h2>
+          <p>Dad feeds the dog at 7:04 and taps. Every other phone hears it right away. If Mom taps a second later, DoneYet tells her it's already done.</p>
+        </div>
+        <div class="tap-panel" aria-label="What Mom's phone shows">
+          <p class="tap-label">Mom's phone, 7:04</p>
+          <div class="alert">
+            <img src="/icons/doneyet-192.png" alt="" width="38" height="38">
+            <div>
+              <p class="alert-head"><b>DoneYet</b><span>now</span></p>
+              <p>🐻 Dad did Feed the dog (7:00) at 7:04</p>
+            </div>
+          </div>
+          <p class="tap-label">Mom taps a second later</p>
+          <div class="toast">
+            <b>Already done by Dad</b>
+            <span>No need to do it again.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="point">
+        <div class="point-text">
+          <h2>Who did what, every day</h2>
+          <p>History keeps every past day: each chore, who did it, and at what time.</p>
+        </div>
+        <div class="point-shot">
+          <img class="history-shot" src="/landing/history.png" width="342" height="158"
+            alt="History for yesterday: Feed the dog at 7:00 by you, Water plants by Sam, Feed the dog at 19:00 by Dad.">
+        </div>
+      </section>
+    </main>
+
+    <!--signup-open-->
+    <section class="ask" id="ask">
+      <div class="ask-inner">
+        <div class="ask-text">
+          <h2>Start your family</h2>
+          <p>Name your family and add yourself. It takes about a minute. Then share the link with everyone at home.</p>
+          <p class="works">Works on iPhone and Android, from the home screen. In English and Vietnamese.</p>
+        </div>
+        <div class="start-cta">
+          <a class="button" href="/start">Start your family</a>
+          <p class="fine">Free. Open source. No app store.</p>
+        </div>
+      </div>
+    </section>
+    <!--/signup-open-->
+    <!--signup-closed-->
+    <section class="ask" id="ask">
+      <div class="ask-inner">
+        <div class="ask-text">
+          <h2>Ask for an invite</h2>
+          <p>DoneYet is free and invite-only for now. Leave your name and email. We'll send you a link to start your family.</p>
+          <p class="works">Works on iPhone and Android, from the home screen. In English and Vietnamese.</p>
+        </div>
+        <form class="ask-form" method="post" action="/api/invite-requests">
+          <label>Your name
+            <input name="name" autocomplete="name" placeholder="Linh Tran" required maxlength="60">
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="email" placeholder="linh@example.com" required maxlength="254">
+          </label>
+          <label class="trap" aria-hidden="true">Leave this empty
+            <input name="website" tabindex="-1" autocomplete="off">
+          </label>
+          <p class="ask-error" id="ask-error" role="alert">That didn't send. Check your name and email, then try again.</p>
+          <p class="ask-error" id="ask-busy" role="alert">That didn't send. Many people asked this hour. Try again later.</p>
+          <button class="button" type="submit">Send request</button>
+          <p class="fine">We use your email only to send you a family link.</p>
+        </form>
+        <div class="thanks" id="asked" tabindex="-1">
+          <span class="tick" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <h2>Thanks<span class="thanks-name"></span></h2>
+          <p>We'll email you a family link. Open it on your phone to name your family and add yourself.</p>
+          <p>Not there in a few minutes? Check your Spam or Updates folder.</p>
+          <div class="sending" hidden><span>Sending to</span><b class="sending-email"></b></div>
+          <p class="fix" hidden>Wrong email? <a href="#ask">Fix it</a></p>
+        </div>
+      </div>
+    </section>
+    <!--/signup-closed-->
+
+    <footer class="bottom">
+      <p class="family-link">Already in a family? <a href="/app">Open DoneYet</a></p>
+      <p class="works">Works on iPhone and Android, from the home screen. In English and Vietnamese.</p>
+      <span class="brand"><img src="/icons/doneyet.svg" alt="" width="24" height="24">DoneYet</span>
+      <nav class="legal" aria-label="More about DoneYet">
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/anhtrinh919/doneyet">GitHub</a>
+        <a href="mailto:hello@doneyet.me">hello@doneyet.me</a>
+      </nav>
+    </footer>
+  </body>
+</html>

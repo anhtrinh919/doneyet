@@ -1,0 +1,21 @@
+{
+  "name": "toggle",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun src/server.ts",
+    "setup": "bun src/setup.ts",
+    "test": "bun test tests/",
+    "e2e": "playwright test",
+    "push-smoke": "bun scripts/push-smoke.ts",
+    "icons": "bun scripts/icons.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "5.3.0",
+    "preact": "10.29.8",
+    "web-push": "3.6.7"
+  }
+}
