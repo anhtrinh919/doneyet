@@ -42,7 +42,7 @@ function setup(times = ["07:00"]) {
     db.query<{ id: number }, [string]>("SELECT id FROM slot WHERE time = ?").get(time)!.id;
   const events: PushEvent[] = [];
   const logs: string[] = [];
-  const pusher: Pusher = { send: (event) => events.push(event), sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, idle: async () => {}, close() {} };
+  const pusher: Pusher = { send: (event) => events.push(event), sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, sendNewFamily() {}, idle: async () => {}, close() {} };
   const reminders = createReminders(db, pusher, (line) => logs.push(line));
   const at = (hour: number, minute: number, day = 27) => {
     setNowOverride(vn(hour, minute, day));
@@ -401,7 +401,7 @@ describe("families in their own time zones", () => {
     if (!started.ok) throw new Error("Could not start the New York family");
     const nyId = started.family.id;
     const events: PushEvent[] = [];
-    const pusher: Pusher = { send: (event) => events.push(event), sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, idle: async () => {}, close() {} };
+    const pusher: Pusher = { send: (event) => events.push(event), sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, sendNewFamily() {}, idle: async () => {}, close() {} };
     const reminders = createReminders(db, pusher, () => {});
     const tickAt = (ms: number) => {
       setNowOverride(ms);

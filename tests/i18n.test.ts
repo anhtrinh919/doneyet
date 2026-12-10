@@ -68,7 +68,7 @@ const ALL_KEYS: StringKey[] = [
   "history.title", "history.yesterday", "history.all", "history.filterLabel",
   "history.notDone", "history.nothingDue", "history.loadingMore", "history.started",
   "history.emptyTitle", "history.emptyLine", "history.offlineLine", "history.retry",
-  "alert.reminder", "alert.late", "alert.dayLate", "alert.daysLate", "alert.madeManager", "alert.unmadeManager", "alert.inviteRequest", "alert.signupsPaused", "alert.inviteSent",
+  "alert.reminder", "alert.late", "alert.dayLate", "alert.daysLate", "alert.madeManager", "alert.unmadeManager", "alert.inviteRequest", "alert.signupsPaused", "alert.newFamily", "alert.inviteSent",
   "today.skipChore", "today.undoSkip", "today.skippedByYou", "today.skippedByName",
   "today.missedOnce", "today.missedTimes", "today.private",
   "toast.skippedTitle", "toast.skippedLine", "toast.unskippedTitle", "toast.unskippedLine", "toast.alreadySkippedTitle",

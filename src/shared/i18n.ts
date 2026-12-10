@@ -227,6 +227,10 @@ const STRINGS = {
   "alert.madeManager": { en: "⭐ You are now a manager.", vi: "⭐ Bạn đã được làm quản lý." },
   "alert.unmadeManager": { en: "You are no longer a manager.", vi: "Bạn không còn là quản lý." },
   "alert.inviteRequest": { en: "📨 {name} ({email}) asked for an invite.", vi: "📨 {name} ({email}) muốn có link mời." },
+  "alert.newFamily": {
+    en: "🎉 New family on DoneYet: {name}",
+    vi: "🎉 Nhà mới trên DoneYet: {name}",
+  },
   "alert.signupsPaused": {
     en: "New families paused: {n} started in the last hour.",
     vi: "Tạm dừng lập nhà mới: {n} nhà đã lập trong một giờ qua.",

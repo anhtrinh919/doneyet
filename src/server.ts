@@ -417,6 +417,7 @@ export function startServer(opts: StartOptions): AppServer {
       signups.set(visitor, [...recent, timestamp]);
       allSignups.push(timestamp);
     }
+    pusher.sendNewFamily(familyName, result.member.id);
     return joinedReply(result.member, result.joined, { familyKey: result.family.familyKey });
   }
 

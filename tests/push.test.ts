@@ -1065,9 +1065,12 @@ describe("push alerts", () => {
     expect((await ask({ name: "Lan", email: "LAN@example.com" })).status).toBe(202);
     expect((await ask({ name: "Bot", email: "bot@example.com", website: "x" })).status).toBe(202);
     await settle(f.server);
-    expect(service.for("anh").map((request) => request.payload)).toEqual([
+    const anhAlerts = service.for("anh").map((request) => request.payload as { body: string; tag: string });
+    expect(anhAlerts.filter((alert) => alert.tag.startsWith("invite"))).toEqual([
       { title: "DoneYet", body: "📨 Lan (lan@example.com) muốn có link mời.", tag: "invite-1" },
     ]);
+    // The family Lan started from the link is a new family too.
+    expect(anhAlerts.filter((alert) => alert.tag.startsWith("new-family-")).map((alert) => alert.body)).toEqual(["🎉 Nhà mới trên DoneYet: Nhà Lan"]);
     expect(service.for("binh")).toHaveLength(0);
     expect(service.for("lan")).toHaveLength(0);
   });
@@ -1102,12 +1105,14 @@ test("tells only the first family's owner, in their language, when open sign-up 
   });
   for (let i = 0; i < 60; i++) expect((await from(i, `198.51.100.${i}`)).status).toBe(201);
   await settle(f.server);
-  expect(service.requests).toHaveLength(0);
+  // Only the owner hears about each new family.
+  expect(service.for("anh")).toHaveLength(60);
+  expect(service.for("binh")).toHaveLength(0);
 
   expect((await from(60, "203.0.113.1")).status).toBe(429);
   expect((await from(61, "203.0.113.2")).status).toBe(429);
   await settle(f.server);
-  expect(service.for("anh").map((request) => request.payload)).toEqual([
+  expect(service.for("anh").map((request) => request.payload as { tag: string }).filter((alert) => !alert.tag.startsWith("new-family-"))).toEqual([
     { title: "DoneYet", body: "Tạm dừng lập nhà mới: 60 nhà đã lập trong một giờ qua.", tag: "signups-paused" },
   ]);
   expect(service.for("binh")).toHaveLength(0);

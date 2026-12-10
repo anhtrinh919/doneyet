@@ -36,7 +36,7 @@ function setup(n: number, unit: RepeatUnit) {
     schedule: { kind: "everyN", n, unit, anchorDate: "2026-09-27", fromLastDone: true },
   }, ["07:00"]);
   const slotId = db.query<{ id: number }, [number]>("SELECT id FROM slot WHERE choreId = ?").get(choreId)!.id;
-  const pusher: Pusher = { send() {}, sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, idle: async () => {}, close() {} };
+  const pusher: Pusher = { send() {}, sendRole() {}, sendInviteRequest() {}, sendSignupsPaused() {}, sendNewFamily() {}, idle: async () => {}, close() {} };
   const reminders = createReminders(db, pusher, () => {});
   let today = "2026-09-27";
   const at = (date: string, time: string) => {

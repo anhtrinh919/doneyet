@@ -26,6 +26,8 @@ export type Pusher = {
   sendInviteRequest(id: number, name: string, email: string, sent?: boolean): void;
   /** Alerts the first family's owner that open sign-up is paused: `count` families started in the last hour. */
   sendSignupsPaused(count: number): void;
+  /** Alerts the first family's owner that a new family started, by sign-up or a new-family link. */
+  sendNewFamily(name: string, memberId: number): void;
   idle(): Promise<void>;
   close(): void;
 };
@@ -344,6 +346,9 @@ export function createPusher(opts: {
     },
     sendSignupsPaused(count) {
       alertOwner("signups-paused", (language) => t(language, "alert.signupsPaused", { n: String(count) }));
+    },
+    sendNewFamily(name, memberId) {
+      alertOwner(`new-family-${memberId}`, (language) => t(language, "alert.newFamily", { name }));
     },
     idle() {
       if (isIdle()) return Promise.resolve();

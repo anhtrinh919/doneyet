@@ -301,3 +301,13 @@ test("a missing or unknown zone falls back to the server's own zone", async () =
     else process.env.TZ = before;
   }
 });
+
+test("each new family alerts the owner with its name; a refused sign-up does not", async () => {
+  const f = await fixture();
+  const alerts: string[] = [];
+  f.server.pusher.sendNewFamily = (name) => void alerts.push(name);
+  await error(await f.signUp({ familyName: "" }, stranger(1)), 422, "FAMILY_NAME_EMPTY");
+  expect(alerts).toEqual([]);
+  expect((await f.signUp({ familyName: "The Parkers" }, stranger(1))).status).toBe(201);
+  expect(alerts).toEqual(["The Parkers"]);
+});
