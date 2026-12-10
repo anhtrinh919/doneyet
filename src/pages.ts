@@ -157,11 +157,16 @@ export function landingFileResponse(pathname: string, webRoot = WEB_ROOT): Promi
  * The landing page for visitors; read from disk so it needs no build step.
  * The page marks two blocks: `signup-open` (Start your family) and `signup-closed` (the ask form); only the one that matches stays.
  */
-export function landingResponse(status = 200, openSignup = false, webRoot = WEB_ROOT): Response {
+export function landingResponse(status = 200, openSignup = false, webRoot = WEB_ROOT, analyticsToken?: string): Response {
   const drop = openSignup ? "closed" : "open";
-  const html = readFileSync(resolve(webRoot, "landing", "index.html"), "utf8")
+  let html = readFileSync(resolve(webRoot, "landing", "index.html"), "utf8")
     .replace(new RegExp(`[ \\t]*<!--signup-${drop}-->[\\s\\S]*?<!--/signup-${drop}-->\\r?\\n`, "gu"), "")
     .replace(/[ \t]*<!--\/?signup-(?:open|closed)-->\r?\n/gu, "");
+  // Visit counts for the landing page only (Cloudflare Web Analytics, no cookies); the app never loads it.
+  if (analyticsToken) {
+    const beacon = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: analyticsToken }).replace(/'/gu, "&#39;")}'></script>`;
+    html = html.replace(/([ \t]*)<\/body>/u, `$1  ${beacon}\n$1</body>`);
+  }
   return new Response(html, {
     status,
     headers: {

@@ -59,6 +59,7 @@ Sign-in uses a `Secure` cookie, and alerts need a secure page. Browsers count `h
 | `TOGGLE_DATA_DIR` | Where the database and its backups live. | `./data` (Docker: `/data`) |
 | `TOGGLE_OPEN_SIGNUP` | `1` lets anyone start a family at `/start`, at most 5 per visitor address an hour, and 60 an hour across all visitors. Otherwise only new-family links start one. | off |
 | `TOGGLE_VISITOR_HEADER` | Behind a proxy, the header that holds the visitor's address, like `cf-connecting-ip` for Cloudflare. It counts the 5-an-hour limit. Unset, the connection's own address counts. | none |
+| `TOGGLE_ANALYTICS_TOKEN` | A Cloudflare Web Analytics site token. The landing page then counts visits; the app never loads analytics. | none |
 | `RESEND_API_KEY` | A [Resend](https://resend.com) key. Emails new-family links to people who ask for an invite. | none |
 | `MAIL_FROM` | The sender of those emails. | `DoneYet <hello@mail.doneyet.me>` |
 | `TZ` | The server's time zone, like `America/New_York`. The family made by setup uses it, and so does a family whose phone sends no zone. Backups run at 03:00 in it. | the host's zone (Docker: UTC) |

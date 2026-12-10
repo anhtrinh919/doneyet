@@ -10,11 +10,11 @@ import { runSetup } from "../src/setup";
 const directories: string[] = [];
 const servers: ReturnType<typeof startServer>[] = [];
 
-function fixture(openSignup = false) {
+function fixture(openSignup = false, analyticsToken?: string) {
   const dataDir = mkdtempSync(join(tmpdir(), "toggle-pages-"));
   directories.push(dataDir);
   const familyKey = new URL(runSetup(dataDir).link).pathname.split("/").at(-1)!;
-  const server = startServer({ dataDir, port: 0, test: true, openSignup });
+  const server = startServer({ dataDir, port: 0, test: true, openSignup, analyticsToken });
   servers.push(server);
   const request = (path: string, init?: RequestInit) => fetch(new URL(path, server.url), init);
   return { dataDir, familyKey, request };
@@ -130,6 +130,19 @@ describe("pages and static files", () => {
       expect(closedHtml).not.toContain('href="/start"');
       expect(closedHtml).not.toContain("<!--");
     });
+  });
+
+  test("with an analytics token, only the landing page loads Cloudflare Web Analytics", async () => {
+    const f = fixture(true, "0123abcd");
+    const landing = await (await f.request("/")).text();
+    expect(landing).toContain('<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{"token":"0123abcd"}\'></script>\n  </body>');
+    for (const path of ["/app", "/privacy", `/join/${f.familyKey}`, "/start"]) {
+      expect(await (await f.request(path)).text()).not.toContain("cloudflareinsights");
+    }
+  });
+
+  test("with no analytics token, the landing page loads no analytics", async () => {
+    expect(await (await fixture(true).request("/")).text()).not.toContain("cloudflareinsights");
   });
 
   test("the not-found landing page follows the same setting", async () => {

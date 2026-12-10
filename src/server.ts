@@ -85,6 +85,8 @@ type StartOptions = {
   moveFrom?: string;
   /** Anyone may start a family at /start; off, only a new-family link does. */
   openSignup?: boolean;
+  /** Cloudflare Web Analytics site token: the landing page alone loads the beacon. */
+  analyticsToken?: string;
   /** The header a trusted proxy puts the visitor's address in, like `cf-connecting-ip`; unset, the connection's own address. */
   visitorHeader?: string;
   /** With no key, no email goes out: invite requests wait for the owner. */
@@ -481,9 +483,9 @@ export function startServer(opts: StartOptions): AppServer {
 
   /** Visitors see the landing page; a joined phone (or an icon installed before /app) goes to the app, unless it asks for the landing page. */
   function rootPage(request: Request): Response {
-    if (new URL(request.url).searchParams.has("landing")) return landingResponse(200, openSignup);
+    if (new URL(request.url).searchParams.has("landing")) return landingResponse(200, openSignup, undefined, opts.analyticsToken);
     if (shouldMove(request)) return redirect(`${moveFrom}/move?from=landing`);
-    return currentDevice(request) === null ? landingResponse(200, openSignup) : redirect("/app");
+    return currentDevice(request) === null ? landingResponse(200, openSignup, undefined, opts.analyticsToken) : redirect("/app");
   }
 
   function appPage(request: Request): Response {
@@ -1061,7 +1063,7 @@ export function startServer(opts: StartOptions): AppServer {
         const asset = builtAssetResponse(url.pathname);
         if (asset) return asset;
 
-        return landingResponse(404, openSignup);
+        return landingResponse(404, openSignup, undefined, opts.analyticsToken);
       },
     });
     backups = startBackups({ db, dataDir: opts.dataDir });
@@ -1128,6 +1130,7 @@ if (import.meta.main) {
     moveFrom: process.env.TOGGLE_MOVE_FROM || undefined,
     openSignup: process.env.TOGGLE_OPEN_SIGNUP === "1",
     visitorHeader: process.env.TOGGLE_VISITOR_HEADER || undefined,
+    analyticsToken: process.env.TOGGLE_ANALYTICS_TOKEN || undefined,
     mail: process.env.RESEND_API_KEY
       ? { apiKey: process.env.RESEND_API_KEY, from: process.env.MAIL_FROM || undefined }
       // Test only: emails "go out" to the log, so e2e can use Send link with no network.
